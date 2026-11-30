@@ -95,6 +95,7 @@ export class Toolbox {
   disarm(): void {
     if (this._armed) {
       this._armed.element.classList.remove('ub-outil-arme');
+      this._armed.element.style.outline = '';
       this._armed = null;
     }
   }

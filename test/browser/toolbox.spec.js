@@ -132,6 +132,32 @@ describe('boîte à outils fournie par l\'hôte', () => {
     expect(filtered.map((tool) => tool.dataset.cle)).toEqual([ 'ROL-VENDEUR' ]);
   });
 
+  it('recliquer l\'outil armé le désarme, surbrillance comprise', async () => {
+    editor = new UrbanBpmnEditor({
+      container,
+      delegates: {
+        toolbox: () => [ {
+          id: 'objets',
+          outils: [ { cle: 'DS-COMMANDES', libelle: 'Commandes' } ]
+        } ]
+      }
+    });
+
+    await editor.load(orderProcessXml);
+
+    const tool = container.querySelector('.ub-outil');
+
+    tool.click();
+
+    expect(tool.classList.contains('ub-outil-arme')).toBe(true);
+    expect(tool.style.outline).not.toBe('');
+
+    tool.click();
+
+    expect(tool.classList.contains('ub-outil-arme')).toBe(false);
+    expect(tool.style.outline).toBe('');
+  });
+
   // critère 2
   it('poser un participant crée une piscine boîte noire rattachée', async () => {
     editor = new UrbanBpmnEditor({
