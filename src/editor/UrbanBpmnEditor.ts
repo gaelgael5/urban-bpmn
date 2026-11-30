@@ -628,8 +628,9 @@ export class UrbanBpmnEditor {
     const modeling = this._viewer.get('modeling');
     const eventBus = this._viewer.get('eventBus');
 
-    // dropped into a participant; without one, a participant is created
-    let participant = this._firstParticipant();
+    // dropped into the participant under the click; without one, the
+    // first participant of the diagram; without any, one is created
+    let participant = this._participantAt(position) || this._firstParticipant();
 
     if (!participant) {
       participant = this._createParticipant({ cle: '', nom: '' }, position);
@@ -675,6 +676,17 @@ export class UrbanBpmnEditor {
     const shape = elementFactory.createShape({ type, businessObject: bo });
 
     modeling.createShape(shape, position, parent);
+  }
+
+  private _participantAt(position: Point): any {
+    return this._viewer.get('elementRegistry').filter(
+      (element: any) =>
+        element.businessObject &&
+        element.businessObject.$type === 'bpmn:Participant' &&
+        !element.labelTarget &&
+        position.x >= element.x && position.x <= element.x + element.width &&
+        position.y >= element.y && position.y <= element.y + element.height
+    )[0] || null;
   }
 
   private _firstParticipant(): any {
