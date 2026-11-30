@@ -1,9 +1,12 @@
 name: Pages
 
+# le site se déploie au push sur main (chaque étiquette de version suit
+# un merge sur main, qui vient donc de déployer le même contenu) ; le
+# déploiement depuis un tag est de plus refusé par la règle de branche
+# de l'environnement github-pages
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
   workflow_dispatch:
 
 permissions:
