@@ -3,7 +3,21 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
-## 0.1.1 — non publié
+## 0.1.2 — non publié
+
+- Boîte à outils : un outil de l'hôte se pose aussi par
+  **glisser-déposer** sur la surface de travail (fantôme sous le
+  pointeur, zoom et défilement pris en compte, Échap ou relâchement
+  hors surface annule) ; le clic puis clic reste inchangé. Même
+  mécanisme que urban-archimate.
+- Correction : le couloir se pose dans la piscine **sous le point de
+  pose** (de même pour un objet ou stockage de données en
+  collaboration) ; auparavant tout allait dans la première piscine.
+- Correction : recliquer l'outil armé de la boîte à outils le
+  désarmait sans retirer le liseré de surbrillance ; le visuel suit
+  maintenant l'état.
+
+## 0.1.1 — 26 novembre 2026
 
 - Correction : la police d'icônes bpmn est installée au niveau du
   document hôte (les navigateurs ignorent les `@font-face` déclarés

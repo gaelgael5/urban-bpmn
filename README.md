@@ -66,8 +66,12 @@ delegate disables the interaction):
 
 The **host toolbox** renders next to the workshop palette as soon as the
 `toolbox` delegate is provided: groups in the host's order, each tool with
-its label, icon and key, plus a search box. Arming a tool then clicking
-the canvas calls the `drop` delegate once with the key and creates the
+its label, icon and key, plus a search box. A tool is placed with
+either gesture: **click** it (armed, highlighted) then click the canvas,
+or **drag** it straight onto the canvas — a ghost follows the pointer,
+releasing over the surface places the tool at that point (zoom and
+scroll accounted for), releasing elsewhere or pressing Escape cancels.
+Both call the `drop` delegate once with the key and create the
 element the host asked for, attached to the key: a `participant` is a
 black-box pool (it can be detailed later), a `couloir` lands in a
 participant (one is created when missing), a `collaboration` attaches the

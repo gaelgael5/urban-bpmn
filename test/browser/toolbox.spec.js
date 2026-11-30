@@ -132,6 +132,32 @@ describe('boîte à outils fournie par l\'hôte', () => {
     expect(filtered.map((tool) => tool.dataset.cle)).toEqual([ 'ROL-VENDEUR' ]);
   });
 
+  it('recliquer l\'outil armé le désarme, surbrillance comprise', async () => {
+    editor = new UrbanBpmnEditor({
+      container,
+      delegates: {
+        toolbox: () => [ {
+          id: 'objets',
+          outils: [ { cle: 'DS-COMMANDES', libelle: 'Commandes' } ]
+        } ]
+      }
+    });
+
+    await editor.load(orderProcessXml);
+
+    const tool = container.querySelector('.ub-outil');
+
+    tool.click();
+
+    expect(tool.classList.contains('ub-outil-arme')).toBe(true);
+    expect(tool.style.outline).not.toBe('');
+
+    tool.click();
+
+    expect(tool.classList.contains('ub-outil-arme')).toBe(false);
+    expect(tool.style.outline).toBe('');
+  });
+
   // critère 2
   it('poser un participant crée une piscine boîte noire rattachée', async () => {
     editor = new UrbanBpmnEditor({
@@ -175,6 +201,43 @@ describe('boîte à outils fournie par l\'hôte', () => {
     const { xml } = await editor.save();
 
     expect(xml).toContain('<urban:reference cle="ROL-VENDEUR"');
+  });
+
+  it('le couloir va dans la piscine sous le clic, pas dans la première', async () => {
+    const TWO_POOLS_XML = POOL_XML
+      .replace('</bpmn:collaboration>',
+        '<bpmn:participant id="Participant_logistique" name="Logistique" processRef="Process_logistique" /></bpmn:collaboration>')
+      .replace('<bpmn:process id="Process_vente" isExecutable="false" />',
+        '<bpmn:process id="Process_vente" isExecutable="false" /><bpmn:process id="Process_logistique" isExecutable="false" />')
+      .replace('</bpmndi:BPMNPlane>',
+        `<bpmndi:BPMNShape id="Participant_logistique_di" bpmnElement="Participant_logistique" isHorizontal="true">
+          <dc:Bounds x="100" y="360" width="600" height="250" />
+        </bpmndi:BPMNShape></bpmndi:BPMNPlane>`);
+
+    editor = new UrbanBpmnEditor({
+      container,
+      delegates: {
+        drop: () => ({ nom: 'Vendeur', type: 'role', genre: 'couloir' })
+      }
+    });
+
+    await editor.load(TWO_POOLS_XML);
+
+    // clic au milieu de la seconde piscine
+    await editor.drop('ROL-VENDEUR', { x: 400, y: 480 });
+
+    const lane = elementWithKey(editor, 'ROL-VENDEUR');
+
+    expect(lane).toBeTruthy();
+    expect(lane.businessObject.$type).toBe('bpmn:Lane');
+
+    let parent = lane.parent;
+
+    while (parent && parent.businessObject?.$type !== 'bpmn:Participant') {
+      parent = parent.parent;
+    }
+
+    expect(parent?.id).toBe('Participant_logistique');
   });
 
   it('poser un couloir sans participant crée d\'abord un participant', async () => {
