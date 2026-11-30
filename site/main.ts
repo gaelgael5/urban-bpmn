@@ -166,7 +166,8 @@ async function chargerExemple(): Promise<void> {
     references: OBJETS.map(({ cle, nom, type }) => ({ cle, nom, type }))
   });
 
-  dire('Processus d\'exemple chargé.');
+  dire('Processus d\'exemple chargé. Pour poser un objet : cliquez un outil ' +
+    'puis le canevas, ou glissez-le directement sur la surface.');
   void rafraichirXml();
 }
 

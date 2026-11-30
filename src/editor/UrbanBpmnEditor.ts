@@ -119,6 +119,21 @@ export class UrbanBpmnEditor {
         container: this._toolboxHost,
         onArm: (tool) => {
           this._armedTool = tool;
+        },
+        onDrop: (tool, clientX, clientY) => {
+          if (!tool.cle || this._placing) {
+            return;
+          }
+
+          // released outside the working surface: cancelled
+          const rect = this._canvasHost.getBoundingClientRect();
+
+          if (clientX < rect.left || clientX > rect.right ||
+              clientY < rect.top || clientY > rect.bottom) {
+            return;
+          }
+
+          void this._performToolDrop(tool.cle, this._clientPosition(clientX, clientY));
         }
       });
     }
@@ -666,7 +681,7 @@ export class UrbanBpmnEditor {
     const root = canvas.getRootElement();
     const parent = root.businessObject &&
       root.businessObject.$type === 'bpmn:Collaboration'
-      ? this._firstParticipant()
+      ? this._participantAt(position) || this._firstParticipant()
       : root;
 
     if (!parent) {
@@ -802,11 +817,16 @@ export class UrbanBpmnEditor {
       return;
     }
 
+    await this._performToolDrop(armed.cle, this._clientPosition(event.clientX, event.clientY));
+  }
+
+  /** Shared drop path of the toolbox: busy indicator, error, disarm. */
+  private async _performToolDrop(cle: string, position: Point): Promise<void> {
     this._placing = true;
     this._toolbox?.setBusy(true);
 
     try {
-      await this.drop(armed.cle, this._positionFromEvent(event));
+      await this.drop(cle, position);
       this._toolbox?.setBusy(false);
     } catch (error: any) {
 
@@ -820,14 +840,15 @@ export class UrbanBpmnEditor {
     }
   }
 
-  private _positionFromEvent(event: MouseEvent): Point {
+  /** Viewport coordinates → diagram coordinates (zoom and scroll). */
+  private _clientPosition(clientX: number, clientY: number): Point {
     const canvas = this._viewer.get('canvas');
     const rect = this._canvasHost.getBoundingClientRect();
     const viewbox = canvas.viewbox();
 
     return {
-      x: viewbox.x + (event.clientX - rect.left) / viewbox.scale,
-      y: viewbox.y + (event.clientY - rect.top) / viewbox.scale
+      x: viewbox.x + (clientX - rect.left) / viewbox.scale,
+      y: viewbox.y + (clientY - rect.top) / viewbox.scale
     };
   }
 
