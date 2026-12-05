@@ -214,12 +214,21 @@ async function telecharger(format: string): Promise<void> {
     (result.warnings.length ? ` (${ result.warnings.map((w) => w.message).join(' ; ') })` : ''));
 }
 
-document.getElementById('telecharger-svg')!.addEventListener('click', () => {
-  void telecharger('svg');
+// the export menu is built from what the component announces, as a
+// host that does not know the component would do
+const choixFormat = document.getElementById('format-export') as HTMLSelectElement;
+
+void editeur.getExportCapabilities().then((capabilities) => {
+  for (const format of capabilities.formats) {
+    const option = document.createElement('option');
+    option.value = format.id;
+    option.textContent = `${ format.label } (.${ format.extension })`;
+    choixFormat.appendChild(option);
+  }
 });
 
-document.getElementById('telecharger-png')!.addEventListener('click', () => {
-  void telecharger('png');
+document.getElementById('exporter')!.addEventListener('click', () => {
+  void telecharger(choixFormat.value || 'svg');
 });
 
 // the displayed XML follows every modification

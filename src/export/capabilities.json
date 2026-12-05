@@ -40,6 +40,28 @@
       "versions": [ { "id": "2.0", "label": "BPMN 2.0" } ],
       "scope": "document",
       "options": []
+    },
+    {
+      "id": "mermaid",
+      "label": "Mermaid",
+      "mediaType": "text/plain",
+      "extension": "mmd",
+      "output": "text",
+      "genres": [ { "id": "flowchart", "label": "Flowchart (BPMN)" } ],
+      "versions": [ { "id": "11", "label": "Mermaid 11" }, { "id": "10", "label": "Mermaid 10" } ],
+      "scope": "document",
+      "options": []
+    },
+    {
+      "id": "plantuml",
+      "label": "PlantUML",
+      "mediaType": "text/plain",
+      "extension": "puml",
+      "output": "text",
+      "genres": [ { "id": "activity", "label": "Diagramme d'activité" } ],
+      "versions": [ { "id": "1.2023+", "label": "PlantUML 1.2023+" } ],
+      "scope": "document",
+      "options": []
     }
   ]
 }

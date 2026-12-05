@@ -17,6 +17,10 @@ import {
   rasterize
 } from './drawing.ts';
 
+import { readGraph } from './graph.ts';
+import { processToMermaid } from './mermaid.ts';
+import { processToPlantuml } from './plantuml.ts';
+
 import {
   ExportError,
   type ExportRequest,
@@ -77,6 +81,19 @@ export async function exportDocument(xml: string, request: ExportRequest): Promi
     warnings
   });
 
+  if (format.id === 'mermaid' || format.id === 'plantuml') {
+    const graph = readGraph(xml);
+    const out = format.id === 'mermaid'
+      ? processToMermaid(graph)
+      : processToPlantuml(graph, documentName(doc));
+
+    for (const [ construct, n ] of Object.entries(out.losses)) {
+      warnings.push(lossWarning(format.id, construct, n));
+    }
+
+    return result(out.text, { exported: out.exported, skipped: out.losses });
+  }
+
   let viewer: any;
 
   try {
@@ -134,6 +151,43 @@ export async function exportDocument(xml: string, request: ExportRequest): Promi
     return result(png, { exported, skipped });
   } finally {
     viewer.destroy();
+  }
+}
+
+/**
+ * The warning that goes with a counted loss of a text format: what was
+ * rendered approximately (EXPORT_APPROXIMATED) or left out (EXPORT_OMITTED).
+ */
+function lossWarning(format: string, construct: string, n: number): ExportWarning {
+  const approximated = (message: string) => ({ code: 'EXPORT_APPROXIMATED', message });
+  const omitted = (message: string) => ({ code: 'EXPORT_OMITTED', message });
+
+  switch (construct) {
+
+    case 'boundary':
+      return format === 'mermaid'
+        ? approximated(`${ n } événement(s) de bord rendus en cercle relié en pointillé à leur activité`)
+        : omitted(`${ n } événement(s) de bord absents`);
+
+    case 'subprocess':
+      return approximated(`${ n } sous-processus déplié(s) montré(s) replié(s), sans leur contenu`);
+
+    case 'messages':
+      return format === 'mermaid'
+        ? approximated(`${ n } flux de message : en flèche pointillée entre deux nœuds, absents sinon`)
+        : omitted(`${ n } flux de message absents`);
+
+    case 'artifacts':
+      return omitted(`${ n } objet(s) de données, stockage(s), annotation(s) ou groupe(s) absents`);
+
+    case 'jumps':
+      return approximated(`${ n } saut(s) non structuré(s) rendu(s) par un renvoi « → nom »`);
+
+    case 'unreached':
+      return omitted(`${ n } nœud(s) qu'aucun événement de début n'atteint`);
+
+    default:
+      return omitted(`${ n } × ${ construct }`);
   }
 }
 

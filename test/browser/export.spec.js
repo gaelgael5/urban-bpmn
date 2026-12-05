@@ -430,7 +430,7 @@ describe('export — cas limites', () => {
     await element.loadXml(referenceXml);
 
     const cases = [
-      [ { format: 'gif' }, 'EXPORT_FORMAT_UNKNOWN', [ 'svg', 'png', 'bpmn' ] ],
+      [ { format: 'gif' }, 'EXPORT_FORMAT_UNKNOWN', [ 'svg', 'png', 'bpmn', 'mermaid', 'plantuml' ] ],
       [ { format: 'svg', genre: 'archimate' }, 'EXPORT_GENRE_UNKNOWN', [ 'bpmn' ] ],
       [ { format: 'bpmn', version: '1.0' }, 'EXPORT_VERSION_UNKNOWN', [ '2.0' ] ],
       [ { format: 'svg', options: { scale: 2 } }, 'EXPORT_OPTION_INVALID', [ 'margin', 'background' ] ],

@@ -121,6 +121,19 @@ const result = await element.exportDiagram({ format: 'png', options: { scale: 3 
 | `svg` | `bpmn` | `1.1` | standalone SVG (styles inline, no external reference, no interaction artefact, valid ids) | `margin` (20), `background` (`#ffffff`, `transparent` allowed) |
 | `png` | `bpmn` | `1.2` | rasterization of that SVG; pixels = drawing × `scale` | `margin`, `background`, `scale` (2, from 1 to 4) |
 | `bpmn` | `process` | `2.0` | the BPMN 2.0 XML `save()` returns, diagram included | — |
+| `mermaid` | `flowchart` | `11`, `10` | Mermaid flowchart (same text for both versions) | — |
+| `plantuml` | `activity` | `1.2023+` | PlantUML activity diagram | — |
+
+Mermaid and PlantUML have no BPMN: the translation is a faithful port of
+Ossie-studio's server-side translators, so the component gives the same
+text. Mermaid: tasks as rounded rectangles, gateways as diamonds, events as
+circles (double circle for an end), conditions on the arrows, lanes (and
+pools when there are several) as `subgraph`. PlantUML: a structured
+activity diagram — `if` / `else` for exclusive gateways, `fork` for
+parallel ones, `repeat` or `while` for loops, `|lane|` for lanes. What they
+cannot show is counted in `counts.skipped` (`boundary`, `subprocess`,
+`messages`, `artifacts`, and for PlantUML `jumps`, `unreached`) with an
+`EXPORT_APPROXIMATED` or `EXPORT_OMITTED` warning saying which.
 
 - **Independent of the display**: the same content whether the element
   is visible, `visibility: hidden`, `display: none`, off screen or

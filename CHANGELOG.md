@@ -11,6 +11,10 @@ Versionnage sémantique. Le paquet est publié sur PyPI
   `static/export-capabilities.json` dans le paquet Python. Formats `svg`
   (SVG autonome), `png` (nouveau, densité réglable, fond transparent
   possible) et `bpmn` (XML BPMN 2.0).
+- **Exports Mermaid (`flowchart`, versions 11 et 10) et PlantUML
+  (diagramme d'activité)** faits par le composant : portage fidèle des
+  traducteurs d'Ossie-studio (même texte pour le même processus) ; ce
+  qui est approché ou omis est compté et expliqué.
 - Export indépendant de l'affichage : même contenu pour un élément
   visible, masqué, `display: none`, hors écran ou jamais attaché ; cadre
   calculé depuis le modèle ; aucun effet de bord ; octets identiques d'un
@@ -22,8 +26,9 @@ Versionnage sémantique. Le paquet est publié sur PyPI
   lecture seule ou palette garde les modifications en cours.
 - `exportSvg()` devient le raccourci de `exportDiagram({ format: 'svg' })` :
   le SVG a désormais une marge de 20 px et un fond blanc.
-- Page de démonstration : téléchargement PNG, fichiers nommés par le
-  composant.
+- Page de démonstration : menu d'export construit depuis
+  `getExportCapabilities()` (SVG, PNG, BPMN, Mermaid, PlantUML), fichiers
+  nommés par le composant.
 
 ## 0.1.2 — 30 novembre 2026
 

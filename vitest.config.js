@@ -20,6 +20,8 @@ export default defineConfig({
       'bpmn-js/lib/NavigatedViewer',
       'bpmn-js/lib/Viewer',
       'bpmn-js/lib/features/di-ordering',
+      'mermaid',
+      'mermaid10',
       'bpmn-moddle'
     ]
   },
