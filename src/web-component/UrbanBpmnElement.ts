@@ -34,6 +34,8 @@ import { exportCapabilities, resolveRequest } from '../export/capabilities.ts';
 import { saveDetached } from '../export/drawing.ts';
 import { exportDocument } from '../export/exportDocument.ts';
 
+import type { LayoutReport } from '../layout/autoLayout.ts';
+
 import {
   ExportError,
   type ExportCapabilities,
@@ -234,7 +236,10 @@ export class UrbanBpmnElement extends HTMLElement {
    * Works before the element joins the page: the document is checked
    * and kept, then shown when the element is attached.
    */
-  async loadXml(xml?: string | null, options: LoadOptions = {}): Promise<{ warnings: unknown[] }> {
+  async loadXml(
+      xml?: string | null,
+      options: LoadOptions = {}
+  ): Promise<{ warnings: unknown[]; layout: LayoutReport }> {
     const input = xml && xml.trim() ? xml : INITIAL_XML;
 
     if (this._editor) {
@@ -247,13 +252,13 @@ export class UrbanBpmnElement extends HTMLElement {
     }
 
     // not attached: check the document the way the editor would
-    const { warnings } = await saveDetached(input, options.references);
+    const { warnings, layout } = await saveDetached(input, options.references);
 
     this._document = { xml: input, options };
     this._inEditor = false;
-    this._dispatch('import-done', { warnings });
+    this._dispatch('import-done', { warnings, layout });
 
-    return { warnings };
+    return { warnings, layout };
   }
 
   /** The current process as standard BPMN 2.0 XML. */

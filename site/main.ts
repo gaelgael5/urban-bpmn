@@ -19,6 +19,7 @@ import type { UrbanBpmnElement } from '../src/index.ts';
 
 import orderProcessXml from '../test/fixtures/order-process.bpmn?raw';
 import autreOutilXml from '../test/fixtures/bpmn-io-complex.bpmn?raw';
+import sansDessinXml from '../test/fixtures/sans-dessin.bpmn?raw';
 
 interface ObjetHote extends ReferencedObject {
   genre: DropGenre;
@@ -173,6 +174,14 @@ async function chargerExemple(): Promise<void> {
 
 document.getElementById('charger-exemple')!.addEventListener('click', () => {
   void chargerExemple();
+});
+
+// a process as an AI would write it from a workshop: logic only, no drawing
+document.getElementById('charger-sans-dessin')!.addEventListener('click', async () => {
+  const { layout } = await editeur.loadXml(sansDessinXml);
+
+  dire(`Processus sans dessin : mise en page automatique (${ layout.placed.length } éléments placés).`);
+  void rafraichirXml();
 });
 
 document.getElementById('charger-import')!.addEventListener('click', async () => {

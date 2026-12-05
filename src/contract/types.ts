@@ -259,6 +259,13 @@ export interface SelectionEvent {
 /** Emitted once per import, with the bpmn-js warnings. */
 export interface ImportDoneEvent {
   warnings: unknown[];
+
+  /**
+   * Drawing the component added because the file lacked it (automatic
+   * layout): `mode` is 'none' when nothing was missing. The host decides
+   * whether to save the completed drawing; no `changed` event is emitted.
+   */
+  layout?: { mode: 'none' | 'full' | 'partial'; placed: string[] };
 }
 
 /** Event names used by the component. */

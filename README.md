@@ -104,6 +104,35 @@ is attached through the property panel's "Rattacher…" button — the
 `attach` delegate opens the host's own picker — and a reference can be
 removed; attached elements carry a discreet indicator.
 
+## Automatic layout
+
+bpmn-js only shows what is drawn (`bpmndi`), while a process written by an
+AI from a workshop often has the logic but no drawing. The component
+completes the drawing itself, at load and at export — it **only adds
+drawing, never changes the logic**, and leaves a fully drawn file
+untouched (same bytes):
+
+- **nothing drawn** (`mode: 'full'`): left to right in flow order (a loop
+  does not move elements back), one horizontal band per lane (nested
+  lanes and elements outside lanes included), one pool per participant
+  (black boxes included), gateway branches on separate rows, boundary
+  events on their activity's edge, data objects and stores next to the
+  activity they are associated with, right-angled flows (loops run in a
+  channel at the bottom of their lane);
+- **partly drawn** (`mode: 'partial'`): an element without position whose
+  predecessor and successor in the flow are drawn is placed **exactly in
+  the middle** of them, in X and in Y; several consecutive elements are
+  spread at equal intervals between the two; with a single drawn
+  neighbour, one step after the predecessor (or before the successor) on
+  the same line; with none, below the drawing. Missing flows are drawn.
+
+`loadXml()` returns, and `import-done` carries, a `layout` report
+(`{ mode, placed }`, the ids of the elements that received a drawing); no
+`changed` event is emitted — the host decides whether to save the
+completed drawing. The same function is exported as `completeLayout(xml)`.
+Not laid out: the content of sub-processes (shown collapsed), annotations
+and groups — exports count them as `undrawn`.
+
 ## Exports (urban-* export standard)
 
 The element implements the transverse export standard of the urban-*

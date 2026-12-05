@@ -20,13 +20,25 @@ Versionnage sémantique. Le paquet est publié sur PyPI
   calculé depuis le modèle ; aucun effet de bord ; octets identiques d'un
   appel à l'autre ; éléments sans dessin ou dans un sous-processus replié
   comptés et signalés.
+- **Mise en page automatique** d'un processus sans dessin (`bpmndi`),
+  typiquement écrit par une IA : colonnes dans l'ordre du flux, une bande
+  par couloir, piscines (boîtes noires comprises), branches sur des
+  lignes distinctes, événements de bord, objets de données près de leur
+  tâche, tracés à angles droits. Ajoute du dessin sans jamais toucher à
+  la logique ; un fichier déjà dessiné reste identique à l'octet près.
+- **Placement au milieu** d'un élément sans position : centre exactement
+  au milieu du prédécesseur et du successeur dessinés, en X et en Y ;
+  plusieurs éléments consécutifs répartis à intervalles égaux ; un seul
+  voisin : un pas après (ou avant), sur la même ligne.
+- Rapport `layout` (`mode`, éléments placés) dans le résultat de
+  `loadXml()` et l'événement `import-done`, sans événement `changed`.
 - `loadXml()` fonctionne avant que l'élément soit dans la page (le
   document s'affiche à l'attachement) ; retirer puis remettre l'élément
   dans la page garde le document et ses modifications ; basculer
   lecture seule ou palette garde les modifications en cours.
 - `exportSvg()` devient le raccourci de `exportDiagram({ format: 'svg' })` :
   le SVG a désormais une marge de 20 px et un fond blanc.
-- Page de démonstration : menu d'export construit depuis
+- Page de démonstration : bouton « Processus sans dessin (IA) » ; menu d'export construit depuis
   `getExportCapabilities()` (SVG, PNG, BPMN, Mermaid, PlantUML), fichiers
   nommés par le composant.
 

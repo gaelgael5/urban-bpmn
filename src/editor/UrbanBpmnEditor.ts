@@ -33,6 +33,8 @@ import {
 
 import { exportDocument } from '../export/exportDocument.ts';
 
+import { completeLayout, type LayoutReport } from '../layout/autoLayout.ts';
+
 import type {
   Avertissement,
   CollaborationMembre,
@@ -274,7 +276,10 @@ export class UrbanBpmnEditor {
    * bpmn-moddle message; import warnings are returned and emitted
    * through `import.done`.
    */
-  async load(xml?: string | null, options: LoadOptions = {}): Promise<{ warnings: unknown[] }> {
+  async load(
+      xml?: string | null,
+      options: LoadOptions = {}
+  ): Promise<{ warnings: unknown[]; layout: LayoutReport }> {
     this._references = new Map(
       (options.references || []).map((ref) => [ ref.cle, ref ])
     );
@@ -284,7 +289,10 @@ export class UrbanBpmnEditor {
     this._importing = true;
 
     try {
-      const { warnings } = await this._viewer.importXML(effective);
+      // a process without drawing (bpmndi) is laid out first: bpmn-js
+      // only shows what is drawn
+      const { xml: drawn, layout } = await completeLayout(effective);
+      const { warnings } = await this._viewer.importXML(drawn);
 
       this._applyReferences();
       this._refreshIndicators();
@@ -298,11 +306,11 @@ export class UrbanBpmnEditor {
       // a load starts without selection
       this._panel?.setElement(null);
 
-      this._emit('import.done', { warnings });
+      this._emit('import.done', { warnings, layout });
 
       await this._refreshToolbox();
 
-      return { warnings };
+      return { warnings, layout };
     } finally {
       this._importing = false;
     }

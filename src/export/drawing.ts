@@ -16,6 +16,8 @@ import urbanModdle from '../moddle/urban.json';
 
 import { applyReferenceNames } from '../references/reference.ts';
 
+import { completeLayout, type LayoutReport } from '../layout/autoLayout.ts';
+
 import type { ReferencedObject } from '../contract/types.ts';
 
 import { ExportError } from './types.ts';
@@ -48,7 +50,7 @@ export async function importDetached(xml: string): Promise<any> {
   const viewer: any = new Viewer({ moddleExtensions: { urban: urbanModdle } });
 
   try {
-    await viewer.importXML(xml);
+    await viewer.importXML((await completeLayout(xml)).xml);
   } catch (error) {
     viewer.destroy();
     throw error;
@@ -64,7 +66,7 @@ export async function importDetached(xml: string): Promise<any> {
 export async function saveDetached(
     xml: string,
     references: ReferencedObject[] = []
-): Promise<{ xml: string; warnings: unknown[] }> {
+): Promise<{ xml: string; warnings: unknown[]; layout: LayoutReport }> {
 
   // the editor orders the diagram interchange by the model tree when it
   // saves; do the same, so that both give the same XML
@@ -74,13 +76,14 @@ export async function saveDetached(
   });
 
   try {
-    const { warnings } = await viewer.importXML(xml);
+    const { xml: drawn, layout } = await completeLayout(xml);
+    const { warnings } = await viewer.importXML(drawn);
 
     applyReferenceNames(viewer.get('elementRegistry'), references);
 
     const saved = await viewer.saveXML({ format: true });
 
-    return { xml: saved.xml, warnings };
+    return { xml: saved.xml, warnings, layout };
   } finally {
     viewer.destroy();
   }

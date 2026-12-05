@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="https://github.com/gaelgael5/urban-bpmn/schema/1.0">
+  <bpmn:collaboration id="Collab"><bpmn:participant id="Pool" name="Vente" processRef="Process" /></bpmn:collaboration>
+  <bpmn:process id="Process" name="Traiter une commande">
+    <bpmn:laneSet id="LaneSet">
+      <bpmn:lane id="Lane_client" name="Client">
+        <bpmn:flowNodeRef>Start</bpmn:flowNodeRef><bpmn:flowNodeRef>Order</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_rejected</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_sales" name="Ventes">
+        <bpmn:flowNodeRef>Check</bpmn:flowNodeRef><bpmn:flowNodeRef>Valid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Fix</bpmn:flowNodeRef><bpmn:flowNodeRef>Ship</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Late</bpmn:flowNodeRef><bpmn:flowNodeRef>Remind</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_shipped</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start" name="Commande reçue" />
+    <bpmn:userTask id="Order" name="Passer la commande" />
+    <bpmn:serviceTask id="Check" name="Vérifier">
+      <bpmn:dataOutputAssociation id="Assoc_out"><bpmn:targetRef>Data_order</bpmn:targetRef></bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Valid" name="Valide ?" />
+    <bpmn:task id="Fix" name="Corriger" />
+    <bpmn:manualTask id="Ship" name="Expédier" />
+    <bpmn:boundaryEvent id="Late" name="48 h" attachedToRef="Ship" />
+    <bpmn:task id="Remind" name="Relancer" />
+    <bpmn:endEvent id="End_shipped" name="Expédiée" />
+    <bpmn:endEvent id="End_rejected" name="Refusée" />
+    <bpmn:dataObjectReference id="Data_order" name="Commande" dataObjectRef="DataObject_order" />
+    <bpmn:dataObject id="DataObject_order" />
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Order" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Order" targetRef="Check" />
+    <bpmn:sequenceFlow id="F3" sourceRef="Check" targetRef="Valid" />
+    <bpmn:sequenceFlow id="F4" name="oui" sourceRef="Valid" targetRef="Ship" />
+    <bpmn:sequenceFlow id="F5" name="non" sourceRef="Valid" targetRef="Fix" />
+    <bpmn:sequenceFlow id="F6" sourceRef="Fix" targetRef="Check" />
+    <bpmn:sequenceFlow id="F7" sourceRef="Ship" targetRef="End_shipped" />
+    <bpmn:sequenceFlow id="F8" sourceRef="Late" targetRef="Remind" />
+    <bpmn:sequenceFlow id="F9" sourceRef="Remind" targetRef="End_shipped" />
+    <bpmn:sequenceFlow id="F10" sourceRef="Order" targetRef="End_rejected" />
+  </bpmn:process>
+</bpmn:definitions>

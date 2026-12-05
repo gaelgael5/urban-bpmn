@@ -6,3 +6,8 @@ declare module '*.css?inline' {
   const css: string;
   export default css;
 }
+
+/** bpmn-moddle publishes its types under `bpmn-moddle/types` only. */
+declare module 'bpmn-moddle' {
+  export const BpmnModdle: new (packages?: Record<string, unknown>) => unknown;
+}

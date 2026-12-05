@@ -27,6 +27,8 @@ const UNDRAWN_XML = `<?xml version="1.0" encoding="UTF-8"?>
   <bpmn:process id="Process_sans_di" isExecutable="false">
     <bpmn:startEvent id="Start_1" />
     <bpmn:task id="Task_sans_dessin" name="Sans dessin" />
+    <bpmn:dataObjectReference id="Data_seul" name="Isolé" dataObjectRef="DataObject_seul" />
+    <bpmn:dataObject id="DataObject_seul" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_sans_di">
     <bpmndi:BPMNPlane id="BPMNPlane_sans_di" bpmnElement="Process_sans_di">
@@ -460,14 +462,17 @@ describe('export — cas limites', () => {
     expect(result.filename).toBe('process-nouveau.bpmn');
   });
 
-  it('élément sans dessin (bpmndi) : compté et signalé, jamais sauté en silence', async () => {
+  it('élément sans dessin : placé par la mise en page, sinon compté et signalé', async () => {
     const element = document.createElement('urban-bpmn');
 
-    await element.loadXml(UNDRAWN_XML);
+    const { layout } = await element.loadXml(UNDRAWN_XML);
+
+    // la tâche sans dessin est placée ; l'objet de données isolé ne l'est pas
+    expect(layout).toEqual({ mode: 'partial', placed: [ 'Task_sans_dessin' ] });
 
     const result = await element.exportDiagram({ format: 'svg' });
 
-    expect(result.counts.exported).toEqual({ event: 1 });
+    expect(result.counts.exported).toEqual({ event: 1, task: 1 });
     expect(result.counts.skipped).toEqual({ undrawn: 1 });
     expect(result.warnings.map((w) => w.code)).toEqual([ 'EXPORT_OMITTED' ]);
   });
