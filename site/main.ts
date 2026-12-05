@@ -19,6 +19,7 @@ import type { UrbanBpmnElement } from '../src/index.ts';
 
 import orderProcessXml from '../test/fixtures/order-process.bpmn?raw';
 import autreOutilXml from '../test/fixtures/bpmn-io-complex.bpmn?raw';
+import sansDessinXml from '../test/fixtures/sans-dessin.bpmn?raw';
 
 interface ObjetHote extends ReferencedObject {
   genre: DropGenre;
@@ -175,6 +176,14 @@ document.getElementById('charger-exemple')!.addEventListener('click', () => {
   void chargerExemple();
 });
 
+// a process as an AI would write it from a workshop: logic only, no drawing
+document.getElementById('charger-sans-dessin')!.addEventListener('click', async () => {
+  const { layout } = await editeur.loadXml(sansDessinXml);
+
+  dire(`Processus sans dessin : mise en page automatique (${ layout.placed.length } éléments placés).`);
+  void rafraichirXml();
+});
+
 document.getElementById('charger-import')!.addEventListener('click', async () => {
   const { warnings } = await editeur.loadXml(autreOutilXml);
 
@@ -197,17 +206,38 @@ document.getElementById('voir-xml')!.addEventListener('click', () => {
   void rafraichirXml();
 });
 
-document.getElementById('telecharger-svg')!.addEventListener('click', async () => {
-  const svg = await editeur.exportSvg();
-  const blob = new Blob([ svg ], { type: 'image/svg+xml' });
+// exports through the urban-* export standard: the component names the file
+async function telecharger(format: string): Promise<void> {
+  const result = await editeur.exportDiagram({ format });
+  const blob = new Blob([ result.content as BlobPart ], { type: result.mediaType });
   const url = URL.createObjectURL(blob);
 
   const lien = document.createElement('a');
   lien.href = url;
-  lien.download = 'processus.svg';
+  lien.download = result.filename;
   lien.click();
 
   URL.revokeObjectURL(url);
+
+  dire(`Export ${ format.toUpperCase() } : ${ result.filename }` +
+    (result.warnings.length ? ` (${ result.warnings.map((w) => w.message).join(' ; ') })` : ''));
+}
+
+// the export menu is built from what the component announces, as a
+// host that does not know the component would do
+const choixFormat = document.getElementById('format-export') as HTMLSelectElement;
+
+void editeur.getExportCapabilities().then((capabilities) => {
+  for (const format of capabilities.formats) {
+    const option = document.createElement('option');
+    option.value = format.id;
+    option.textContent = `${ format.label } (.${ format.extension })`;
+    choixFormat.appendChild(option);
+  }
+});
+
+document.getElementById('exporter')!.addEventListener('click', () => {
+  void telecharger(choixFormat.value || 'svg');
 });
 
 // the displayed XML follows every modification

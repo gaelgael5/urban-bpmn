@@ -3,7 +3,46 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
-## 0.1.2 — non publié
+## 0.2.0 — non publié
+
+- **Exports selon le standard urban-*** (docflow `globals`, version 1) :
+  `getExportCapabilities()` et `exportDiagram()` sur l'élément, fonction
+  pure `exportDocument(xml, requête)`, types `Export*` publiés, fichier
+  `static/export-capabilities.json` dans le paquet Python. Formats `svg`
+  (SVG autonome), `png` (nouveau, densité réglable, fond transparent
+  possible) et `bpmn` (XML BPMN 2.0).
+- **Exports Mermaid (`flowchart`, versions 11 et 10) et PlantUML
+  (diagramme d'activité)** faits par le composant : portage fidèle des
+  traducteurs d'Ossie-studio (même texte pour le même processus) ; ce
+  qui est approché ou omis est compté et expliqué.
+- Export indépendant de l'affichage : même contenu pour un élément
+  visible, masqué, `display: none`, hors écran ou jamais attaché ; cadre
+  calculé depuis le modèle ; aucun effet de bord ; octets identiques d'un
+  appel à l'autre ; éléments sans dessin ou dans un sous-processus replié
+  comptés et signalés.
+- **Mise en page automatique** d'un processus sans dessin (`bpmndi`),
+  typiquement écrit par une IA : colonnes dans l'ordre du flux, une bande
+  par couloir, piscines (boîtes noires comprises), branches sur des
+  lignes distinctes, événements de bord, objets de données près de leur
+  tâche, tracés à angles droits. Ajoute du dessin sans jamais toucher à
+  la logique ; un fichier déjà dessiné reste identique à l'octet près.
+- **Placement au milieu** d'un élément sans position : centre exactement
+  au milieu du prédécesseur et du successeur dessinés, en X et en Y ;
+  plusieurs éléments consécutifs répartis à intervalles égaux ; un seul
+  voisin : un pas après (ou avant), sur la même ligne.
+- Rapport `layout` (`mode`, éléments placés) dans le résultat de
+  `loadXml()` et l'événement `import-done`, sans événement `changed`.
+- `loadXml()` fonctionne avant que l'élément soit dans la page (le
+  document s'affiche à l'attachement) ; retirer puis remettre l'élément
+  dans la page garde le document et ses modifications ; basculer
+  lecture seule ou palette garde les modifications en cours.
+- `exportSvg()` devient le raccourci de `exportDiagram({ format: 'svg' })` :
+  le SVG a désormais une marge de 20 px et un fond blanc.
+- Page de démonstration : bouton « Processus sans dessin (IA) » ; menu d'export construit depuis
+  `getExportCapabilities()` (SVG, PNG, BPMN, Mermaid, PlantUML), fichiers
+  nommés par le composant.
+
+## 0.1.2 — 30 novembre 2026
 
 - Boîte à outils : un outil de l'hôte se pose aussi par
   **glisser-déposer** sur la surface de travail (fantôme sous le

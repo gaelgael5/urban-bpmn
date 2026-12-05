@@ -38,9 +38,24 @@ try {
 // TypeScript types of the contract, for the host front
 cpSync(join(ROOT, 'dist/types'), join(staticDir, 'types'), { recursive: true });
 
+const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const version = pkg.version;
+
+// export capabilities (urban-* export standard): the same description
+// as getExportCapabilities(), for servers that announce the formats
+// without a browser
+const declared = JSON.parse(
+  readFileSync(join(ROOT, 'src/export/capabilities.json'), 'utf8'));
+
+writeFileSync(
+  join(staticDir, 'export-capabilities.json'),
+  JSON.stringify({
+    standard: declared.standard,
+    component: { name: pkg.name, version },
+    formats: declared.formats
+  }, null, 2) + '\n');
+
 // align the Python version on package.json
-const version = JSON.parse(
-  readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 
 const initFile = join(ROOT, 'python/urban_bpmn/__init__.py');
 const init = readFileSync(initFile, 'utf8')

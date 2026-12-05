@@ -14,6 +14,13 @@ export { UrbanBpmnEditor, INITIAL_XML } from './editor/UrbanBpmnEditor.ts';
 export { referenceOf } from './references/reference.ts';
 export type { Reference } from './references/reference.ts';
 
+export * from './export/types.ts';
+export { exportCapabilities } from './export/capabilities.ts';
+export { exportDocument } from './export/exportDocument.ts';
+
+export { completeLayout } from './layout/autoLayout.ts';
+export type { LayoutReport } from './layout/autoLayout.ts';
+
 export {
   UrbanBpmnElement,
   register

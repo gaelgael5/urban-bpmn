@@ -104,6 +104,90 @@ is attached through the property panel's "Rattacher…" button — the
 `attach` delegate opens the host's own picker — and a reference can be
 removed; attached elements carry a discreet indicator.
 
+## Automatic layout
+
+bpmn-js only shows what is drawn (`bpmndi`), while a process written by an
+AI from a workshop often has the logic but no drawing. The component
+completes the drawing itself, at load and at export — it **only adds
+drawing, never changes the logic**, and leaves a fully drawn file
+untouched (same bytes):
+
+- **nothing drawn** (`mode: 'full'`): left to right in flow order (a loop
+  does not move elements back), one horizontal band per lane (nested
+  lanes and elements outside lanes included), one pool per participant
+  (black boxes included), gateway branches on separate rows, boundary
+  events on their activity's edge, data objects and stores next to the
+  activity they are associated with, right-angled flows (loops run in a
+  channel at the bottom of their lane);
+- **partly drawn** (`mode: 'partial'`): an element without position whose
+  predecessor and successor in the flow are drawn is placed **exactly in
+  the middle** of them, in X and in Y; several consecutive elements are
+  spread at equal intervals between the two; with a single drawn
+  neighbour, one step after the predecessor (or before the successor) on
+  the same line; with none, below the drawing. Missing flows are drawn.
+
+`loadXml()` returns, and `import-done` carries, a `layout` report
+(`{ mode, placed }`, the ids of the elements that received a drawing); no
+`changed` event is emitted — the host decides whether to save the
+completed drawing. The same function is exported as `completeLayout(xml)`.
+Not laid out: the content of sub-processes (shown collapsed), annotations
+and groups — exports count them as `undrawn`.
+
+## Exports (urban-* export standard)
+
+The element implements the transverse export standard of the urban-*
+components (docflow `globals`, « STANDARD — Export des composants web
+urban-* », version 1):
+
+```ts
+const capabilities = await element.getExportCapabilities(); // what it can export
+const result = await element.exportDiagram({ format: 'png', options: { scale: 3 } });
+// result.content (string or Uint8Array), result.filename, result.counts, result.warnings
+```
+
+| Format | Genre | Version | Content | Options |
+|--------|-------|---------|---------|---------|
+| `svg` | `bpmn` | `1.1` | standalone SVG (styles inline, no external reference, no interaction artefact, valid ids) | `margin` (20), `background` (`#ffffff`, `transparent` allowed) |
+| `png` | `bpmn` | `1.2` | rasterization of that SVG; pixels = drawing × `scale` | `margin`, `background`, `scale` (2, from 1 to 4) |
+| `bpmn` | `process` | `2.0` | the BPMN 2.0 XML `save()` returns, diagram included | — |
+| `mermaid` | `flowchart` | `11`, `10` | Mermaid flowchart (same text for both versions) | — |
+| `plantuml` | `activity` | `1.2023+` | PlantUML activity diagram | — |
+
+Mermaid and PlantUML have no BPMN: the translation is a faithful port of
+Ossie-studio's server-side translators, so the component gives the same
+text. Mermaid: tasks as rounded rectangles, gateways as diamonds, events as
+circles (double circle for an end), conditions on the arrows, lanes (and
+pools when there are several) as `subgraph`. PlantUML: a structured
+activity diagram — `if` / `else` for exclusive gateways, `fork` for
+parallel ones, `repeat` or `while` for loops, `|lane|` for lanes. What they
+cannot show is counted in `counts.skipped` (`boundary`, `subprocess`,
+`messages`, `artifacts`, and for PlantUML `jumps`, `unreached`) with an
+`EXPORT_APPROXIMATED` or `EXPORT_OMITTED` warning saying which.
+
+- **Independent of the display**: the same content whether the element
+  is visible, `visibility: hidden`, `display: none`, off screen or
+  **never attached** to the page (`document.createElement`, `loadXml`,
+  export). The frame is computed from the model (shape bounds, waypoints,
+  labels), never from the rendered drawing. A document loaded before the
+  element joins the page is shown when it does.
+- **No side effect** (selection, zoom, scroll unchanged, no `changed`
+  event) and **deterministic** (two calls give the same bytes).
+- **Nothing skipped silently**: `counts.exported` per category (`task`,
+  `gateway`, `event`, `flow`, `message`, `participant`, `lane`, `data`,
+  `annotation`, `association`); `counts.skipped` with a warning for
+  elements the drawing cannot show (`undrawn`: no `bpmndi`;
+  `collapsedContent`: inside collapsed sub-processes). An empty process
+  gives a valid file and the `EXPORT_EMPTY` warning.
+- **Errors**: the promise rejects with an `ExportError` (`name`
+  `'ExportError'`, `code` among `EXPORT_FORMAT_UNKNOWN`,
+  `EXPORT_GENRE_UNKNOWN`, `EXPORT_VERSION_UNKNOWN`,
+  `EXPORT_OPTION_INVALID`, `EXPORT_NO_DOCUMENT`, `EXPORT_FAILED`). Unknown
+  values are refused, never replaced by a default.
+- `exportSvg()` stays, as a shortcut for `exportDiagram({ format: 'svg' })`.
+- The pure function `exportDocument(xml, request)` gives the same result
+  without any element; the Python package ships the capabilities as
+  `static/export-capabilities.json`, for servers.
+
 ## Engine alignment with urban-archimate
 
 Both editors must run on the same diagram engine generation:

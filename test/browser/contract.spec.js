@@ -294,7 +294,7 @@ describe('contrat du composant', () => {
 
     expect(warnings).toEqual([]);
     expect(importDone).toHaveBeenCalledTimes(1);
-    expect(importDone).toHaveBeenCalledWith({ warnings: [] });
+    expect(importDone).toHaveBeenCalledWith({ warnings: [], layout: { mode: 'none', placed: [] } });
   });
 });
 
