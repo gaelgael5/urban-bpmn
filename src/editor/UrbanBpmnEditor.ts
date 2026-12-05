@@ -25,10 +25,13 @@ import { PropertyPanel } from '../properties/PropertyPanel.ts';
 import { Toolbox, type ArmedTool } from '../toolbox/Toolbox.ts';
 
 import {
+  applyReferenceNames,
   extensionWith,
   referenceOf,
   setReferenceOn
 } from '../references/reference.ts';
+
+import { exportDocument } from '../export/exportDocument.ts';
 
 import type {
   Avertissement,
@@ -285,7 +288,12 @@ export class UrbanBpmnEditor {
 
       this._applyReferences();
       this._refreshIndicators();
-      this._viewer.get('canvas').zoom('fit-viewport');
+
+      // fitting needs a laid-out surface: a hidden editor (display:none,
+      // detached) keeps the default zoom instead of a 0 × 0 fit
+      if (this._canvasHost.clientWidth > 0 && this._canvasHost.clientHeight > 0) {
+        this._viewer.get('canvas').zoom('fit-viewport');
+      }
 
       // a load starts without selection
       this._panel?.setElement(null);
@@ -311,15 +319,16 @@ export class UrbanBpmnEditor {
     return { xml };
   }
 
-  /** The current diagram as an SVG image. */
+  /**
+   * The current diagram as a standalone SVG image — the `svg` export of
+   * the urban-* export standard, with its default options. Independent
+   * of the display (hidden or detached editors export the same image).
+   */
   async exportSvg(): Promise<string> {
-    const { svg } = await this._viewer.saveSVG();
+    const { xml } = await this.save();
+    const result = await exportDocument(xml, { format: 'svg' });
 
-    if (!svg) {
-      throw new Error('bpmn-js n\'a rendu aucun SVG');
-    }
-
-    return svg;
+    return result.content as string;
   }
 
   /**
@@ -461,28 +470,14 @@ export class UrbanBpmnEditor {
    * carries the new names.
    */
   private _applyReferences(): void {
-    if (!this._references.size) {
-      return;
-    }
-
     const eventBus = this._viewer.get('eventBus');
 
-    for (const element of this._viewer.get('elementRegistry').getAll()) {
-      const bo = element.businessObject;
-      const reference = bo && referenceOf(bo);
+    const changed = applyReferenceNames(
+      this._viewer.get('elementRegistry'),
+      [ ...this._references.values() ]
+    );
 
-      if (!reference) {
-        continue;
-      }
-
-      const ref = this._references.get(reference.cle);
-
-      if (!ref || bo.name === ref.nom) {
-        continue;
-      }
-
-      bo.name = ref.nom;
-
+    for (const element of changed) {
       eventBus.fire('element.changed', { element });
 
       if (element.label) {

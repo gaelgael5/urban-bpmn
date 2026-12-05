@@ -104,6 +104,48 @@ is attached through the property panel's "Rattacher…" button — the
 `attach` delegate opens the host's own picker — and a reference can be
 removed; attached elements carry a discreet indicator.
 
+## Exports (urban-* export standard)
+
+The element implements the transverse export standard of the urban-*
+components (docflow `globals`, « STANDARD — Export des composants web
+urban-* », version 1):
+
+```ts
+const capabilities = await element.getExportCapabilities(); // what it can export
+const result = await element.exportDiagram({ format: 'png', options: { scale: 3 } });
+// result.content (string or Uint8Array), result.filename, result.counts, result.warnings
+```
+
+| Format | Genre | Version | Content | Options |
+|--------|-------|---------|---------|---------|
+| `svg` | `bpmn` | `1.1` | standalone SVG (styles inline, no external reference, no interaction artefact, valid ids) | `margin` (20), `background` (`#ffffff`, `transparent` allowed) |
+| `png` | `bpmn` | `1.2` | rasterization of that SVG; pixels = drawing × `scale` | `margin`, `background`, `scale` (2, from 1 to 4) |
+| `bpmn` | `process` | `2.0` | the BPMN 2.0 XML `save()` returns, diagram included | — |
+
+- **Independent of the display**: the same content whether the element
+  is visible, `visibility: hidden`, `display: none`, off screen or
+  **never attached** to the page (`document.createElement`, `loadXml`,
+  export). The frame is computed from the model (shape bounds, waypoints,
+  labels), never from the rendered drawing. A document loaded before the
+  element joins the page is shown when it does.
+- **No side effect** (selection, zoom, scroll unchanged, no `changed`
+  event) and **deterministic** (two calls give the same bytes).
+- **Nothing skipped silently**: `counts.exported` per category (`task`,
+  `gateway`, `event`, `flow`, `message`, `participant`, `lane`, `data`,
+  `annotation`, `association`); `counts.skipped` with a warning for
+  elements the drawing cannot show (`undrawn`: no `bpmndi`;
+  `collapsedContent`: inside collapsed sub-processes). An empty process
+  gives a valid file and the `EXPORT_EMPTY` warning.
+- **Errors**: the promise rejects with an `ExportError` (`name`
+  `'ExportError'`, `code` among `EXPORT_FORMAT_UNKNOWN`,
+  `EXPORT_GENRE_UNKNOWN`, `EXPORT_VERSION_UNKNOWN`,
+  `EXPORT_OPTION_INVALID`, `EXPORT_NO_DOCUMENT`, `EXPORT_FAILED`). Unknown
+  values are refused, never replaced by a default.
+- `exportSvg()` stays, as a shortcut for `exportDiagram({ format: 'svg' })`.
+- The pure function `exportDocument(xml, request)` gives the same result
+  without any element; the Python package ships the capabilities as
+  `static/export-capabilities.json`, for servers.
+
 ## Engine alignment with urban-archimate
 
 Both editors must run on the same diagram engine generation:

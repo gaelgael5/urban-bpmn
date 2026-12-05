@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
 /**
  * `<urban-bpmn>` : the component as a custom element, usable without
  * any framework and from React.
@@ -9,7 +11,9 @@
  * - same contract as the `UrbanBpmnEditor` facade: `delegates`,
  *   `loadXml`, `save`, `exportSvg`, `attach` / `detach`, `drop`, and
  *   the `changed` / `selection` / `import-done` events (CustomEvent,
- *   payload in `detail`).
+ *   payload in `detail`);
+ * - the urban-* export standard: `getExportCapabilities()` and
+ *   `exportDiagram()`, independent of the display.
  */
 
 import diagramCss from 'bpmn-js/dist/assets/diagram-js.css?inline';
@@ -24,7 +28,18 @@ import type {
   SaveResult
 } from '../contract/types.ts';
 
-import { UrbanBpmnEditor } from '../editor/UrbanBpmnEditor.ts';
+import { INITIAL_XML, UrbanBpmnEditor } from '../editor/UrbanBpmnEditor.ts';
+
+import { exportCapabilities, resolveRequest } from '../export/capabilities.ts';
+import { saveDetached } from '../export/drawing.ts';
+import { exportDocument } from '../export/exportDocument.ts';
+
+import {
+  ExportError,
+  type ExportCapabilities,
+  type ExportRequest,
+  type ExportResult
+} from '../export/types.ts';
 
 /**
  * Browsers do not register `@font-face` rules declared inside a
@@ -90,32 +105,45 @@ export class UrbanBpmnElement extends HTMLElement {
   private _editor: UrbanBpmnEditor | null = null;
   private _root: HTMLElement | null = null;
   private _delegates: Delegates = {};
-  private _lastXml: string | null = null;
-  private _lastOptions: LoadOptions = {};
+
+  /** The last document loaded (input XML and load options). */
+  private _document: { xml: string; options: LoadOptions } | null = null;
+
+  /** Whether the editor holds the document (false: loaded while detached). */
+  private _inEditor = false;
+
+  /** Set while replaying a load the host already got `import-done` for. */
+  private _quiet = false;
 
   connectedCallback(): void {
-    if (this.shadowRoot) {
-      return;
+    if (!this.shadowRoot) {
+      installBpmnFont();
+
+      const shadow = this.attachShadow({ mode: 'open' });
+
+      const style = document.createElement('style');
+      style.textContent = [ diagramCss, bpmnCss, bpmnFontCss, COMPONENT_CSS ].join('\n');
+      shadow.appendChild(style);
+
+      this._root = document.createElement('div');
+      this._root.className = 'ub-racine';
+      shadow.appendChild(this._root);
     }
 
-    installBpmnFont();
+    if (!this._editor) {
+      this._createEditor();
 
-    const shadow = this.attachShadow({ mode: 'open' });
-
-    const style = document.createElement('style');
-    style.textContent = [ diagramCss, bpmnCss, bpmnFontCss, COMPONENT_CSS ].join('\n');
-    shadow.appendChild(style);
-
-    this._root = document.createElement('div');
-    this._root.className = 'ub-racine';
-    shadow.appendChild(this._root);
-
-    this._createEditor();
+      // a document loaded before the element joined the page
+      if (this._document) {
+        this._replay(this._document.xml);
+      }
+    }
   }
 
   disconnectedCallback(): void {
-    this._editor?.destroy();
-    this._editor = null;
+
+    // the editor is kept: an element moved in the page keeps its
+    // document and its edits, and a removed element still exports
   }
 
   attributeChangedCallback(): void {
@@ -123,13 +151,39 @@ export class UrbanBpmnElement extends HTMLElement {
       return;
     }
 
-    // the mode and the palette shape the editing surface: rebuild
+    // the mode and the palette shape the editing surface: rebuild it,
+    // carrying over the current document, edits included
+    const previous = this._editor;
+    const current = this._inEditor ? previous.save().then((saved) => saved.xml) : null;
+
     this._createEditor();
 
-    if (this._lastXml !== null) {
-      this.loadXml(this._lastXml, this._lastOptions).catch((error) =>
-        this._dispatch('error', { message: String(error.message || error) }));
+    if (current) {
+      current
+        .then((xml) => this._replay(xml))
+        .catch((error) => this._dispatch('error', { message: String(error.message || error) }));
+    } else if (this._document) {
+      this._replay(this._document.xml);
     }
+  }
+
+  /** Loads an XML in the (new) editor without a second `import-done`. */
+  private _replay(xml: string): void {
+    if (!this._editor || !this._document) {
+      return;
+    }
+
+    this._quiet = true;
+    this._inEditor = false;
+
+    this._editor.load(xml, this._document.options)
+      .then(() => {
+        this._inEditor = true;
+      })
+      .catch((error) => this._dispatch('error', { message: String(error.message || error) }))
+      .finally(() => {
+        this._quiet = false;
+      });
   }
 
   /** The host delegates (toolbox, drop, action, attach). */
@@ -175,26 +229,90 @@ export class UrbanBpmnElement extends HTMLElement {
     return this._editor ? this._editor.references : [];
   }
 
-  /** Loads a BPMN 2.0 XML (empty: a new process with a start event). */
+  /**
+   * Loads a BPMN 2.0 XML (empty: a new process with a start event).
+   * Works before the element joins the page: the document is checked
+   * and kept, then shown when the element is attached.
+   */
   async loadXml(xml?: string | null, options: LoadOptions = {}): Promise<{ warnings: unknown[] }> {
-    if (!this._editor) {
-      throw new Error('composant non attaché au document');
+    const input = xml && xml.trim() ? xml : INITIAL_XML;
+
+    if (this._editor) {
+      const loaded = await this._editor.load(input, options);
+
+      this._document = { xml: input, options };
+      this._inEditor = true;
+
+      return loaded;
     }
 
-    this._lastXml = xml ?? '';
-    this._lastOptions = options;
+    // not attached: check the document the way the editor would
+    const { warnings } = await saveDetached(input, options.references);
 
-    return this._editor.load(xml, options);
+    this._document = { xml: input, options };
+    this._inEditor = false;
+    this._dispatch('import-done', { warnings });
+
+    return { warnings };
   }
 
   /** The current process as standard BPMN 2.0 XML. */
   async save(): Promise<SaveResult> {
-    return this._requireEditor().save();
+    if (this._editor && this._inEditor) {
+      return this._editor.save();
+    }
+
+    if (!this._document) {
+      throw new Error('aucun processus chargé');
+    }
+
+    const { xml } = await saveDetached(this._document.xml, this._document.options.references);
+
+    return { xml };
   }
 
-  /** The current diagram as an SVG image. */
+  /**
+   * The current diagram as a standalone SVG: shortcut for
+   * `exportDiagram({ format: 'svg' })`.
+   */
   async exportSvg(): Promise<string> {
-    return this._requireEditor().exportSvg();
+    const result = await this.exportDiagram({ format: 'svg' });
+
+    return result.content as string;
+  }
+
+  /**
+   * What the component can export (urban-* export standard). Static:
+   * available before any load, attached to the page or not.
+   */
+  async getExportCapabilities(): Promise<ExportCapabilities> {
+    return exportCapabilities();
+  }
+
+  /**
+   * Produces an export of the loaded process (urban-* export standard).
+   * Independent of the display: the same content whether the element is
+   * visible, hidden, off screen or never attached; no side effect.
+   */
+  async exportDiagram(request: ExportRequest): Promise<ExportResult> {
+
+    // an unknown format, genre, version or option is refused first
+    resolveRequest(request);
+
+    if (!this._document) {
+      throw new ExportError('EXPORT_NO_DOCUMENT', 'aucun processus chargé');
+    }
+
+    let xml: string;
+
+    try {
+      xml = (await this.save()).xml;
+    } catch (cause: any) {
+      throw new ExportError('EXPORT_FAILED',
+        `le processus n'a pas pu être lu : ${ cause?.message || cause }`, undefined, cause);
+    }
+
+    return exportDocument(xml, request);
   }
 
   /** Drops a host tool (see the drop delegate). */
@@ -243,7 +361,11 @@ export class UrbanBpmnElement extends HTMLElement {
 
     this._editor.on('changed', (detail) => this._dispatch('changed', detail));
     this._editor.on('selection', (detail) => this._dispatch('selection', detail));
-    this._editor.on('import.done', (detail) => this._dispatch('import-done', detail));
+    this._editor.on('import.done', (detail) => {
+      if (!this._quiet) {
+        this._dispatch('import-done', detail);
+      }
+    });
   }
 
   private _dispatch(type: string, detail: unknown): void {

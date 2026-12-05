@@ -3,7 +3,29 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
-## 0.1.2 — non publié
+## 0.2.0 — non publié
+
+- **Exports selon le standard urban-*** (docflow `globals`, version 1) :
+  `getExportCapabilities()` et `exportDiagram()` sur l'élément, fonction
+  pure `exportDocument(xml, requête)`, types `Export*` publiés, fichier
+  `static/export-capabilities.json` dans le paquet Python. Formats `svg`
+  (SVG autonome), `png` (nouveau, densité réglable, fond transparent
+  possible) et `bpmn` (XML BPMN 2.0).
+- Export indépendant de l'affichage : même contenu pour un élément
+  visible, masqué, `display: none`, hors écran ou jamais attaché ; cadre
+  calculé depuis le modèle ; aucun effet de bord ; octets identiques d'un
+  appel à l'autre ; éléments sans dessin ou dans un sous-processus replié
+  comptés et signalés.
+- `loadXml()` fonctionne avant que l'élément soit dans la page (le
+  document s'affiche à l'attachement) ; retirer puis remettre l'élément
+  dans la page garde le document et ses modifications ; basculer
+  lecture seule ou palette garde les modifications en cours.
+- `exportSvg()` devient le raccourci de `exportDiagram({ format: 'svg' })` :
+  le SVG a désormais une marge de 20 px et un fond blanc.
+- Page de démonstration : téléchargement PNG, fichiers nommés par le
+  composant.
+
+## 0.1.2 — 30 novembre 2026
 
 - Boîte à outils : un outil de l'hôte se pose aussi par
   **glisser-déposer** sur la surface de travail (fantôme sous le

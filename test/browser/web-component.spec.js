@@ -144,4 +144,72 @@ describe('<urban-bpmn>', () => {
     expect(element.shadowRoot.querySelector('.djs-palette')).toBeFalsy();
     expect(element.shadowRoot.querySelector('.ub-proprietes')).toBeFalsy();
   });
+
+  it('basculer en lecture seule garde les modifications en cours', async () => {
+    const element = makeElement();
+
+    await element.loadXml(orderProcessXml);
+
+    const diagram = element.editor.getDiagram();
+
+    diagram.get('modeling').updateProperties(
+      diagram.get('elementRegistry').get('Task_review'), { name: 'Contrôle modifié' });
+
+    element.readOnly = true;
+
+    await vi.waitFor(() => {
+      if (!element.editor.readOnly ||
+          !element.shadowRoot.querySelector('[data-element-id="Task_review"]')) {
+        throw new Error('pas encore rechargé');
+      }
+    });
+
+    const { xml } = await element.save();
+
+    expect(xml).toContain('Contrôle modifié');
+  });
+
+  it('retirer puis remettre l\'élément dans la page garde le document et ses modifications', async () => {
+    const element = makeElement();
+
+    await element.loadXml(orderProcessXml);
+
+    const diagram = element.editor.getDiagram();
+
+    diagram.get('modeling').updateProperties(
+      diagram.get('elementRegistry').get('Task_review'), { name: 'Contrôle déplacé' });
+
+    element.remove();
+
+    // retiré de la page, il exporte toujours son document courant
+    expect((await element.save()).xml).toContain('Contrôle déplacé');
+
+    document.body.appendChild(element);
+
+    expect(element.shadowRoot.querySelector('[data-element-id="Task_review"]')).toBeTruthy();
+    expect((await element.save()).xml).toContain('Contrôle déplacé');
+  });
+
+  it('loadXml avant d\'entrer dans la page : import-done une seule fois, affiché à l\'attachement', async () => {
+    const element = document.createElement('urban-bpmn');
+    element.style.cssText = 'display: block; width: 900px; height: 500px';
+
+    const importDone = vi.fn();
+    element.addEventListener('import-done', importDone);
+
+    await element.loadXml(orderProcessXml);
+
+    expect(importDone).toHaveBeenCalledTimes(1);
+
+    document.body.appendChild(element);
+    cleanup.push(() => element.remove());
+
+    await vi.waitFor(() => {
+      if (!element.shadowRoot?.querySelector('[data-element-id="Task_review"]')) {
+        throw new Error('pas encore affiché');
+      }
+    });
+
+    expect(importDone).toHaveBeenCalledTimes(1);
+  });
 });

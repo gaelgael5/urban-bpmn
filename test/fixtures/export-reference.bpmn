@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_reference"
+                  targetNamespace="https://github.com/gaelgael5/urban-bpmn/schema/1.0">
+  <bpmn:collaboration id="Collaboration_reference">
+    <bpmn:participant id="Participant_vente" name="Vente en ligne" processRef="Process_reference" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_reference" name="Traiter une commande en ligne" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_reference">
+      <bpmn:lane id="Lane_client" name="Client">
+        <bpmn:flowNodeRef>Start_commande</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_passer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_refusee</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_ventes" name="Service des ventes">
+        <bpmn:flowNodeRef>Task_stock</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_stock</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_colis</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_expediee</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_commande" name="Commande reçue" />
+    <bpmn:userTask id="Task_passer" name="Passer la commande" />
+    <bpmn:serviceTask id="Task_stock" name="Vérifier le stock" />
+    <bpmn:exclusiveGateway id="Gateway_stock" name="En stock ?" />
+    <bpmn:manualTask id="Task_colis" name="Préparer le colis" />
+    <bpmn:endEvent id="End_expediee" name="Commande expédiée" />
+    <bpmn:endEvent id="End_refusee" name="Commande refusée" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_commande" targetRef="Task_passer" />
+    <bpmn:sequenceFlow id="Flow_2" name="montant &gt; 0" sourceRef="Task_passer" targetRef="Task_stock">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">montant &gt; 0</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_stock" targetRef="Gateway_stock" />
+    <bpmn:sequenceFlow id="Flow_4" name="oui" sourceRef="Gateway_stock" targetRef="Task_colis" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_colis" targetRef="End_expediee" />
+    <bpmn:sequenceFlow id="Flow_6" name="non" sourceRef="Gateway_stock" targetRef="End_refusee" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_reference">
+    <bpmndi:BPMNPlane id="BPMNPlane_reference" bpmnElement="Collaboration_reference">
+      <bpmndi:BPMNShape id="Participant_vente_di" bpmnElement="Participant_vente" isHorizontal="true">
+        <dc:Bounds x="100" y="60" width="900" height="300" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_client_di" bpmnElement="Lane_client" isHorizontal="true">
+        <dc:Bounds x="130" y="60" width="870" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_ventes_di" bpmnElement="Lane_ventes" isHorizontal="true">
+        <dc:Bounds x="130" y="210" width="870" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_commande_di" bpmnElement="Start_commande">
+        <dc:Bounds x="182" y="117" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_passer_di" bpmnElement="Task_passer">
+        <dc:Bounds x="260" y="95" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_stock_di" bpmnElement="Task_stock">
+        <dc:Bounds x="420" y="245" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_stock_di" bpmnElement="Gateway_stock" isMarkerVisible="true">
+        <dc:Bounds x="575" y="260" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_colis_di" bpmnElement="Task_colis">
+        <dc:Bounds x="690" y="245" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_expediee_di" bpmnElement="End_expediee">
+        <dc:Bounds x="852" y="267" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_refusee_di" bpmnElement="End_refusee">
+        <dc:Bounds x="582" y="117" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="218" y="135" />
+        <di:waypoint x="260" y="135" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="310" y="175" />
+        <di:waypoint x="310" y="285" />
+        <di:waypoint x="420" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="520" y="285" />
+        <di:waypoint x="575" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="625" y="285" />
+        <di:waypoint x="690" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="790" y="285" />
+        <di:waypoint x="852" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="600" y="260" />
+        <di:waypoint x="600" y="153" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

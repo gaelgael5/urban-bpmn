@@ -1,6 +1,6 @@
 {
   "name": "urban-bpmn",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "BPMN 2.0 process editor web component built on bpmn-js (bpmn.io).",
   "type": "module",
   "license": "MIT",

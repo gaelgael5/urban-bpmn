@@ -10,7 +10,7 @@
  * file. One reference at most per element.
  */
 
-import type { ObjectKey } from '../contract/types.ts';
+import type { ObjectKey, ReferencedObject } from '../contract/types.ts';
 
 export interface Reference {
 
@@ -31,6 +31,36 @@ export function referenceOf(bo: any): Reference | null {
   return found
     ? { cle: found.cle, type: found.type || undefined }
     : null;
+}
+
+/**
+ * Applies the up-to-date names of the referenced host objects: every
+ * element attached to a listed key takes the name the host passed.
+ * Done in place, outside any command stack; returns the elements whose
+ * name changed, for the caller to redraw.
+ */
+export function applyReferenceNames(elementRegistry: any, references: ReferencedObject[]): any[] {
+  if (!references.length) {
+    return [];
+  }
+
+  const byKey = new Map(references.map((ref) => [ ref.cle, ref ]));
+  const changed: any[] = [];
+
+  for (const element of elementRegistry.getAll()) {
+    const bo = element.businessObject;
+    const reference = bo && referenceOf(bo);
+    const ref = reference && byKey.get(reference.cle);
+
+    if (!ref || bo.name === ref.nom) {
+      continue;
+    }
+
+    bo.name = ref.nom;
+    changed.push(element);
+  }
+
+  return changed;
 }
 
 /**

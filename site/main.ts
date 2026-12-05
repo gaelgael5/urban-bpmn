@@ -197,17 +197,29 @@ document.getElementById('voir-xml')!.addEventListener('click', () => {
   void rafraichirXml();
 });
 
-document.getElementById('telecharger-svg')!.addEventListener('click', async () => {
-  const svg = await editeur.exportSvg();
-  const blob = new Blob([ svg ], { type: 'image/svg+xml' });
+// exports through the urban-* export standard: the component names the file
+async function telecharger(format: string): Promise<void> {
+  const result = await editeur.exportDiagram({ format });
+  const blob = new Blob([ result.content as BlobPart ], { type: result.mediaType });
   const url = URL.createObjectURL(blob);
 
   const lien = document.createElement('a');
   lien.href = url;
-  lien.download = 'processus.svg';
+  lien.download = result.filename;
   lien.click();
 
   URL.revokeObjectURL(url);
+
+  dire(`Export ${ format.toUpperCase() } : ${ result.filename }` +
+    (result.warnings.length ? ` (${ result.warnings.map((w) => w.message).join(' ; ') })` : ''));
+}
+
+document.getElementById('telecharger-svg')!.addEventListener('click', () => {
+  void telecharger('svg');
+});
+
+document.getElementById('telecharger-png')!.addEventListener('click', () => {
+  void telecharger('png');
 });
 
 // the displayed XML follows every modification
