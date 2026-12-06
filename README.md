@@ -80,6 +80,16 @@ confirmation) and proposes the host's member list as checkboxes, skipping
 already-placed members. A host error places nothing and shows the
 message.
 
+**Display.** `fit(options?)` centres the drawing in the visible surface
+and adjusts the zoom so that it is large enough to be read: the largest
+zoom that makes the drawing fit, kept between `minZoom` (readability floor,
+default `0.7`: a large process stays readable and is scrolled for the
+rest) and `maxZoom` (default `1.5`: a small process is enlarged, not blown
+up), with `padding` pixels around it (default `40`). It returns the zoom
+applied, or `null` when the element is not displayed (call it again once
+shown). Display only: no `changed` event, selection and document untouched.
+`load()` ends with a `fit()`.
+
 **Outputs.**
 `save()` returns the current process as standard BPMN 2.0 XML (references
 included); `exportSvg()` returns an SVG image. Events (`on` / `off`):

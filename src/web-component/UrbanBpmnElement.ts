@@ -22,6 +22,7 @@ import bpmnFontCss from 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css?inl
 
 import type {
   Delegates,
+  FitOptions,
   LoadOptions,
   PaletteChoice,
   ReferencedObject,
@@ -318,6 +319,15 @@ export class UrbanBpmnElement extends HTMLElement {
     }
 
     return exportDocument(xml, request);
+  }
+
+  /**
+   * Centres the drawing on the screen with a zoom large enough to read
+   * it (see `FitOptions`). Returns the zoom applied, or null when the
+   * element is not displayed.
+   */
+  fit(options: FitOptions = {}): number | null {
+    return this._editor ? this._editor.fit(options) : null;
   }
 
   /** Drops a host tool (see the drop delegate). */

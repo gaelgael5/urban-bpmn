@@ -32,6 +32,7 @@ import {
 } from '../references/reference.ts';
 
 import { exportDocument } from '../export/exportDocument.ts';
+import { drawnElements, modelFrame } from '../export/drawing.ts';
 
 import { completeLayout, type LayoutReport } from '../layout/autoLayout.ts';
 
@@ -41,6 +42,7 @@ import type {
   Delegates,
   DropResult,
   EditorOptions,
+  FitOptions,
   LoadOptions,
   PaletteChoice,
   ReferencedObject,
@@ -297,11 +299,9 @@ export class UrbanBpmnEditor {
       this._applyReferences();
       this._refreshIndicators();
 
-      // fitting needs a laid-out surface: a hidden editor (display:none,
-      // detached) keeps the default zoom instead of a 0 × 0 fit
-      if (this._canvasHost.clientWidth > 0 && this._canvasHost.clientHeight > 0) {
-        this._viewer.get('canvas').zoom('fit-viewport');
-      }
+      // centred and readable; a hidden editor (display:none, detached)
+      // keeps the default zoom until the host calls fit() once shown
+      this.fit();
 
       // a load starts without selection
       this._panel?.setElement(null);
@@ -314,6 +314,59 @@ export class UrbanBpmnEditor {
     } finally {
       this._importing = false;
     }
+  }
+
+  /**
+   * Centres the drawing in the visible surface and adjusts the zoom so
+   * that it is large enough to be read: the largest zoom that makes the
+   * drawing fit, kept between `minZoom` (readability floor) and
+   * `maxZoom`. Returns the zoom applied, or null when the surface is not
+   * displayed (nothing to fit into). Display only: no `changed` event,
+   * the selection and the document are untouched.
+   */
+  fit(options: FitOptions = {}): number | null {
+    const minZoom = options.minZoom ?? 0.7;
+    const maxZoom = options.maxZoom ?? 1.5;
+    const padding = options.padding ?? 40;
+
+    for (const [ name, value ] of Object.entries({ minZoom, maxZoom, padding })) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (name !== 'padding' && value === 0)) {
+        throw new RangeError(`fit : ${ name } doit être un nombre positif`);
+      }
+    }
+
+    if (minZoom > maxZoom) {
+      throw new RangeError('fit : minZoom ne peut pas dépasser maxZoom');
+    }
+
+    const canvas = this._viewer.get('canvas');
+    const { width, height } = canvas.getSize();
+
+    if (!width || !height) {
+      return null;
+    }
+
+    // the drawing's frame comes from the model, not from the rendered SVG
+    const frame = modelFrame(drawnElements(this._viewer));
+
+    const zoom = frame
+      ? Math.min(maxZoom, Math.max(minZoom, Math.min(
+        (width - 2 * padding) / Math.max(frame.width, 1),
+        (height - 2 * padding) / Math.max(frame.height, 1))))
+      : 1;
+
+    const centre = frame
+      ? { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 }
+      : { x: width / 2, y: height / 2 };
+
+    canvas.viewbox({
+      x: centre.x - width / zoom / 2,
+      y: centre.y - height / zoom / 2,
+      width: width / zoom,
+      height: height / zoom
+    });
+
+    return zoom;
   }
 
   /** The current process as standard BPMN 2.0 XML, diagram included. */

@@ -71,6 +71,22 @@ export interface EditorOptions {
   palette?: PaletteChoice;
 }
 
+/** Options of `fit()`: the zoom stays between `minZoom` and `maxZoom`. */
+export interface FitOptions {
+
+  /**
+   * Readability floor (default 0.7): a large process is not shrunk
+   * below it — it stays readable, centred, and is scrolled to see the rest.
+   */
+  minZoom?: number;
+
+  /** Ceiling (default 1.5): a small process is enlarged, not blown up. */
+  maxZoom?: number;
+
+  /** Free space kept around the drawing, in screen pixels (default 40). */
+  padding?: number;
+}
+
 /** Options accepted by `load`. */
 export interface LoadOptions {
 
