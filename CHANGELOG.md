@@ -3,15 +3,32 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
-## 0.3.0 — non publié
+## 0.4.0 — 6 décembre 2026
 
-- **`fit(options?)`** : recentre le diagramme au centre de l'écran avec un
-  zoom assez grand pour être consulté — le plus grand zoom qui le fait
-  tenir, borné entre `minZoom` (lisibilité, 0,7 par défaut : un grand
-  processus reste lisible, centré, et se parcourt) et `maxZoom` (1,5 par
-  défaut : un petit processus est agrandi sans excès), avec une marge
-  `padding` (40 px). Rend le zoom appliqué, ou `null` si l'élément n'est
-  pas affiché. Sans effet sur le document ni événement `changed`.
+**Rupture** par rapport à 0.3.0 : `search` et `select` s'alignent sur le
+contrat urban-* partagé avec urban-archimate.
+
+- `search(texte)` devient asynchrone : il rend toujours une promesse,
+  avec ou sans délégué ; un texte qui n'est pas une chaîne la fait
+  rejeter avec une `TypeError`.
+- Ses résultats sont des `ObjectMatch` `{ cle, libelle }` au lieu de
+  `{ slug, label }` ; le type `SearchResult` est retiré. La clé d'un
+  objet est celle de l'objet de l'hôte auquel l'élément est rattaché,
+  sinon l'identifiant de l'élément BPMN (l'ancien `slug`).
+- Ordre : d'abord les libellés qui commencent par le texte, puis les
+  autres, chaque groupe par ordre alphabétique (au lieu de : noms exacts,
+  puis commençant par, puis contenant, dans l'ordre du fichier). Texte
+  vide : tous les objets placés (au lieu d'une liste vide).
+- Les annotations et les groupes sans clé ne sont plus cherchés ; un
+  objet sans nom est trouvé par sa clé.
+- `select(cle)` prend la clé rendue par `search` et rend une promesse de
+  booléen ; `select(null)` est refusé (`TypeError`) au lieu d'effacer la
+  sélection.
+- Migration : `const [ premier ] = await element.search(texte)`, puis
+  `await element.select(premier.cle)` (au lieu de `premier.slug`).
+
+Nouveautés :
+
 - **`search(texte)`**, sur l'élément et la façade, même contrat que
   urban-archimate : cherche parmi les objets placés dans les vues du
   processus (diagramme principal et plan de chaque sous-processus replié)
@@ -29,8 +46,7 @@ Versionnage sémantique. Le paquet est publié sur PyPI
   place ; amène la sélection dans l'écran (zoom inchangé) et émet
   `selection` une seule fois, comme un clic. Rend une promesse de
   booléen : `false`, sans rien changer, quand aucune vue ne place
-  l'objet. Disponible en lecture seule (où la sélection au clic surligne
-  désormais l'objet).
+  l'objet. Disponible en lecture seule.
 - **Délégué `search(texte, candidats)`** : l'hôte reprend la main sur la
   recherche, par exemple pour filtrer sur les propriétés de ses objets,
   y compris celles des objets reliés. Il reçoit, une fois par recherche,
@@ -40,12 +56,24 @@ Versionnage sémantique. Le paquet est publié sur PyPI
   ignorés ; rejet transmis tel quel ; réponse qui n'est pas un tableau de
   chaînes → `TypeError`. Types publiés : `ObjectMatch`,
   `SearchCandidate`, `CartographyObject`.
-- Par rapport à la première forme de ces méthodes, présente sur `main`
-  mais jamais publiée : `search` est asynchrone et rend
-  `{ cle, libelle }` au lieu de `{ slug, label }` (type `SearchResult`
-  retiré), dans l'ordre ci-dessus ; `select` prend la clé et rend une
-  promesse ; `select(null)` n'efface plus la sélection (`TypeError`,
-  comme dans urban-archimate) ; les annotations ne sont plus cherchées.
+
+## 0.3.0 — 6 décembre 2026
+
+- **`fit(options?)`** : recentre le diagramme au centre de l'écran avec un
+  zoom assez grand pour être consulté — le plus grand zoom qui le fait
+  tenir, borné entre `minZoom` (lisibilité, 0,7 par défaut : un grand
+  processus reste lisible, centré, et se parcourt) et `maxZoom` (1,5 par
+  défaut : un petit processus est agrandi sans excès), avec une marge
+  `padding` (40 px). Rend le zoom appliqué, ou `null` si l'élément n'est
+  pas affiché. Sans effet sur le document ni événement `changed`.
+- **`search(texte)`** : les objets dont le nom correspond au texte (casse,
+  accents et espaces ignorés ; noms exacts, puis commençant par, puis
+  contenant), rendus en `{ slug, label }`. Aucun changement sur le
+  diagramme.
+- **`select(slug)`** : sélectionne l'objet et le rend visible s'il est
+  hors écran (zoom inchangé), émet `selection` comme un clic ;
+  `select(null)` efface la sélection ; slug inconnu → `false`. Disponible
+  en lecture seule (où la sélection au clic surligne désormais l'objet).
 - Le chargement se termine par `fit()` : un grand processus s'ouvre
   lisible et centré (auparavant réduit jusqu'à l'illisible pour tenir
   entier).
