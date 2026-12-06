@@ -55,7 +55,7 @@ shows the selected element's name, documentation and — for a task — its
 type; the technical bpmn-js properties stay hidden.
 
 **Delegates** (functions provided by the host, all optional — a missing
-delegate disables the interaction):
+delegate disables the interaction, except `search`):
 
 | Delegate | Called | Returns |
 |----------|--------|---------|
@@ -63,6 +63,7 @@ delegate disables the interaction):
 | `drop(cle)` | once per tool drop, with the key | `{ nom, type, genre, membres?, avertissement? }` — `genre` is the BPMN element to create: `participant`, `couloir`, `objet-donnees`, `stockage-donnees` or `collaboration` (then `membres` lists the participants to propose); `avertissement` is shown with an optional action |
 | `action(cle, action)` | once when the person clicks a warning's action | — |
 | `attach(context)` | to attach an existing element to a host object | `ReferencedObject` or `null` |
+| `search(texte, candidats)` | once per `search(texte)`, with every placed object | the keys to keep, in the order wanted — see below; without it the component searches alone |
 
 The **host toolbox** renders next to the workshop palette as soon as the
 `toolbox` delegate is provided: groups in the host's order, each tool with
@@ -90,14 +91,71 @@ applied, or `null` when the element is not displayed (call it again once
 shown). Display only: no `changed` event, selection and document untouched.
 `load()` ends with a `fit()`.
 
-**Search and selection.** `search(text)` returns the objects whose name
-matches the text — case, accents and extra spaces ignored; exact names
-first, then names starting with the text, then names containing it — as
-`{ slug, label }` (`slug`: element id; `label`: name, or the text of an
-annotation). It changes nothing on the diagram. `select(slug)` selects that
-object and scrolls it into view when it is off screen (zoom unchanged),
-emitting `selection` as a click would; `select(null)` clears the
-selection; an unknown slug returns `false`. Both work in read-only mode.
+**Search and selection** (same contract as urban-archimate).
+`search(texte)` searches the objects placed in the **views** of the
+process — the main diagram and the plane of each collapsed sub-process:
+elements and relations (flows), but no notes (text annotations) or frames
+(groups) without a host key. The **key** of an object is the key of the
+host object its element is attached to, otherwise the id of the BPMN
+element; a host object attached to several elements is one object placed
+several times. An object is found when its **label** — the drawn name, or
+the key of an object without name — contains the text, case and accents
+ignored. `search` always returns a promise of `ObjectMatch[]`
+(`{ cle, libelle }`): labels that start with the text first, then the
+others, each group in alphabetical order of the label (`fr` collation,
+numeric), then of the key. An empty text lists every placed object; nothing
+shown (no process loaded, element never put in the page) gives `[]`; a text
+that is not a string rejects with a `TypeError`. Read-only: nothing changes,
+no event.
+
+`select(cle)` selects every place of the object in the displayed view;
+when that view does not place it, the first view that does is opened
+first. The selection is scrolled into sight without changing the zoom, and
+`selection` is emitted once, like a click. It resolves to `false`, changing
+nothing, when no view places the object or nothing is shown; a key that is
+not a string rejects with a `TypeError`. Both work in read-only mode.
+
+**The `search` delegate** lets the host take the search over — typically
+to filter on the properties of its objects, related objects included,
+which the component does not know:
+
+- it is called once per `search(texte)`, with **every** placed object, not
+  only those found, as `SearchCandidate` (`{ cle, libelle, trouve, objet }`):
+  first those the component finds (`trouve: true`, in the order it would
+  return them), then the others in alphabetical order of the label, then of
+  the key — `candidats.filter(c => c.trouve)` is the default result; an
+  empty text gives `trouve: true` to all;
+- `objet` holds the live data of the object (`CartographyObject`): `cle`,
+  `type` (host type slug of the attached object, otherwise the BPMN type,
+  e.g. `bpmn:UserTask`), `nom`, `documentation`, and for a relation the keys
+  of its ends, `source` and `cible`. urban-bpmn does not hold the properties
+  of host objects (`proprietes` stays absent): the host finds them by key;
+- it returns the keys to keep, in the order wanted: `search` returns their
+  `{ cle, libelle }` in that order. A key that names no placed object is
+  ignored; a repeated key counts once, at its first place;
+- a rejection of the delegate is passed on as is; an answer that is not an
+  array of strings makes `search` reject with a `TypeError` naming the
+  delegate `search` — the component never guesses the answer;
+- candidates and labels are those at the time of the call; the delegate is
+  not called when nothing is shown (`search` gives `[]`); still read-only,
+  no event; `select(cle)` is unchanged.
+
+```js
+delegates: {
+  // the objects found that are related to a host object whose owner is X
+  search(texte, candidats) {
+    const responsableX = (cle) => objetsHote.get(cle)?.proprietes?.responsable === 'X';
+    const relieAX = (cle) => candidats.some(({ objet: r }) =>
+      r.source && r.cible &&
+      ((r.source === cle && responsableX(r.cible)) ||
+       (r.cible === cle && responsableX(r.source))));
+
+    return candidats.filter((c) => c.trouve && relieAX(c.cle)).map((c) => c.cle);
+  }
+}
+```
+
+(`objetsHote` stands for the host's own store of objects, by key.)
 
 **Outputs.**
 `save()` returns the current process as standard BPMN 2.0 XML (references

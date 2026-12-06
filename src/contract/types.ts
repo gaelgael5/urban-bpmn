@@ -11,8 +11,8 @@
  * The API names (options, methods, events, delegates) are shared with
  * urban-archimate: `container` / `delegates` / `readOnly`, `load` /
  * `save`, `on` / `off`, the `changed` / `selection` / `import.done`
- * events, the `toolbox` / `drop` delegates, the `cle` / `libelle` /
- * `icone` / `nom` field names.
+ * events, the `toolbox` / `drop` / `search` delegates, the `search` /
+ * `select` methods, the `cle` / `libelle` / `icone` / `nom` field names.
  */
 
 // ---------------------------------------------------------------------------
@@ -45,6 +45,44 @@ export interface ReferencedObject {
   type?: string;
 }
 
+/**
+ * An object of the process as the `search` delegate receives it, in
+ * the shape urban-archimate gives its cartography objects. Relations
+ * (sequence flows, message flows, associations) are objects too, with
+ * `source` and `cible` in addition.
+ */
+export interface CartographyObject {
+
+  /** Key of the object, as `search()` returns it (see {@link ObjectMatch}). */
+  cle: ObjectKey;
+
+  /**
+   * Host space type slug of the attached host object; the BPMN type
+   * (e.g. `bpmn:UserTask`) when the element is not attached or its
+   * reference carries no type.
+   */
+  type: string;
+
+  /** Name as the diagram draws it; absent when the object has none. */
+  nom?: string;
+
+  /** Documentation of the element (`bpmn:documentation`), when not empty. */
+  documentation?: string;
+
+  /** Key of the source object (relations only). */
+  source?: ObjectKey;
+
+  /** Key of the target object (relations only). */
+  cible?: ObjectKey;
+
+  /**
+   * Added properties of the host object. urban-bpmn does not hold
+   * them — the host keeps them and finds them by key — so the field is
+   * always absent here; it keeps the urban-archimate shape.
+   */
+  proprietes?: Record<string, unknown>;
+}
+
 // ---------------------------------------------------------------------------
 // Inputs
 // ---------------------------------------------------------------------------
@@ -58,7 +96,7 @@ export interface EditorOptions {
   /** DOM element the diagram is rendered into. */
   container: HTMLElement;
 
-  /** Functions provided by the host (toolbox, drop, action, attach). */
+  /** Functions provided by the host (toolbox, drop, action, attach, search). */
   delegates?: Delegates;
 
   /**
@@ -87,14 +125,28 @@ export interface FitOptions {
   padding?: number;
 }
 
-/** An object found by `search()`. */
-export interface SearchResult {
+/**
+ * One result of `search(texte)`: an object placed in the views of the
+ * process, as `select(cle)` takes it. The views are the main diagram
+ * and the plane of each collapsed sub-process; the objects are the
+ * elements and relations drawn there — notes (text annotations) and
+ * frames (groups) without a host key are left out.
+ */
+export interface ObjectMatch {
 
-  /** Element id, to pass to `select()`. */
-  slug: string;
+  /**
+   * Key of the object: the key of the host object the element is
+   * attached to (`urban:reference`), otherwise the id of the BPMN
+   * element. A host object attached to several elements is one object
+   * placed several times.
+   */
+  cle: ObjectKey;
 
-  /** Name of the object (text of an annotation). */
-  label: string;
+  /**
+   * Label of the object: its name as the diagram draws it, or its key
+   * when it has no name.
+   */
+  libelle: string;
 }
 
 /** Options accepted by `load`. */
@@ -214,10 +266,26 @@ export interface AttachContext {
   cle?: ObjectKey;
 }
 
+/** An object proposed to the `search` delegate. */
+export interface SearchCandidate extends ObjectMatch {
+
+  /** Verdict of the component's own search: its label contains the text. */
+  trouve: boolean;
+
+  /**
+   * Live data of the object: the state of the diagram at the time of
+   * the call — names applied from `references` or changed in the
+   * panel, elements and flows drawn in the session, saved or not. A
+   * relation carries `source` and `cible`.
+   */
+  objet: CartographyObject;
+}
+
 /**
  * The delegates the host provides. The component never invents what a
  * delegate should have answered: a missing delegate disables the
- * corresponding interaction.
+ * corresponding interaction — except `search`, without which the
+ * component searches alone.
  */
 export interface Delegates {
 
@@ -241,6 +309,27 @@ export interface Delegates {
   attach?: (
     context: AttachContext
   ) => Promise<ReferencedObject | null> | ReferencedObject | null;
+
+  /**
+   * Takes over `search(texte)`, e.g. to filter on the properties of
+   * the host objects, related objects included. Called once per
+   * search, with EVERY placed object (not only those found): those the
+   * component finds first (`trouve: true`, in the order it would
+   * return them), then the others in alphabetical order of the label,
+   * then of the key — so `candidats.filter(c => c.trouve)` gives the
+   * default result back. An empty text finds every object. Not called
+   * when no process is loaded.
+   *
+   * Returns the keys to keep, in the order wanted: `search` returns
+   * their `{ cle, libelle }` in that order. A key that names no placed
+   * object is ignored; a repeated key counts once, at its first place.
+   * A rejection is passed on as is; an answer that is not an array of
+   * strings makes `search` reject with a `TypeError`.
+   */
+  search?: (
+    texte: string,
+    candidats: SearchCandidate[]
+  ) => Promise<ObjectKey[]> | ObjectKey[];
 }
 
 // ---------------------------------------------------------------------------
