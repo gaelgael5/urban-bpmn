@@ -9,7 +9,8 @@
  *   pierce the shadow boundary: `--ub-police` (font), `--ub-texte`,
  *   `--ub-fond`, `--ub-bordure`, `--ub-accent`;
  * - same contract as the `UrbanBpmnEditor` facade: `delegates`,
- *   `loadXml`, `save`, `exportSvg`, `attach` / `detach`, `drop`, and
+ *   `loadXml`, `save`, `exportSvg`, `attach` / `detach`, `drop`,
+ *   `fit`, `search` / `select` (and the `search` delegate), and
  *   the `changed` / `selection` / `import-done` events (CustomEvent,
  *   payload in `detail`);
  * - the urban-* export standard: `getExportCapabilities()` and
@@ -23,8 +24,9 @@ import bpmnFontCss from 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css?inl
 import type {
   Delegates,
   FitOptions,
-  SearchResult,
   LoadOptions,
+  ObjectKey,
+  ObjectMatch,
   PaletteChoice,
   ReferencedObject,
   SaveResult
@@ -190,7 +192,7 @@ export class UrbanBpmnElement extends HTMLElement {
       });
   }
 
-  /** The host delegates (toolbox, drop, action, attach). */
+  /** The host delegates (toolbox, drop, action, attach, search). */
   get delegates(): Delegates {
     return this._delegates;
   }
@@ -332,21 +334,31 @@ export class UrbanBpmnElement extends HTMLElement {
   }
 
   /**
-   * The objects whose name matches `text` (case and accents ignored):
-   * slug and label. No change to the diagram. Empty before a document
-   * is shown.
+   * Searches the objects placed in the views of the process by their
+   * label (see `UrbanBpmnEditor.search`), or lets the `search` delegate
+   * choose: their key and label. Empty list, without calling the
+   * delegate, when no process is shown (nothing loaded, or the element
+   * was never put in the page).
    */
-  search(text: string): SearchResult[] {
-    return this._editor && this._inEditor ? this._editor.search(text) : [];
+  async search(texte: string): Promise<ObjectMatch[]> {
+    if (typeof texte !== 'string') {
+      throw new TypeError('search : le texte cherché doit être une chaîne');
+    }
+
+    return this._editor && this._inEditor ? this._editor.search(texte) : [];
   }
 
   /**
-   * Selects the object `slug` (as `search` returns it) and scrolls it
-   * into view if needed; `null` clears the selection. Returns false for
-   * an unknown slug or before a document is shown.
+   * Selects the object of the given key on the diagram (see
+   * `UrbanBpmnEditor.select`). Resolves to false, changing nothing,
+   * when no view places it or no process is shown.
    */
-  select(slug: string | null): boolean {
-    return this._editor && this._inEditor ? this._editor.select(slug) : false;
+  async select(cle: ObjectKey): Promise<boolean> {
+    if (typeof cle !== 'string') {
+      throw new TypeError('select : la clé de l\'objet doit être une chaîne');
+    }
+
+    return this._editor && this._inEditor ? this._editor.select(cle) : false;
   }
 
   /** Drops a host tool (see the drop delegate). */

@@ -12,14 +12,40 @@ Versionnage sémantique. Le paquet est publié sur PyPI
   défaut : un petit processus est agrandi sans excès), avec une marge
   `padding` (40 px). Rend le zoom appliqué, ou `null` si l'élément n'est
   pas affiché. Sans effet sur le document ni événement `changed`.
-- **`search(texte)`** : les objets dont le nom correspond au texte (casse,
-  accents et espaces ignorés ; noms exacts, puis commençant par, puis
-  contenant), rendus en `{ slug, label }`. Aucun changement sur le
-  diagramme.
-- **`select(slug)`** : sélectionne l'objet et le rend visible s'il est
-  hors écran (zoom inchangé), émet `selection` comme un clic ;
-  `select(null)` efface la sélection ; slug inconnu → `false`. Disponible
-  en lecture seule (où la sélection au clic surligne désormais l'objet).
+- **`search(texte)`**, sur l'élément et la façade, même contrat que
+  urban-archimate : cherche parmi les objets placés dans les vues du
+  processus (diagramme principal et plan de chaque sous-processus replié)
+  — éléments et relations, sans les notes ni les cadres sans clé — ceux
+  dont le libellé (nom dessiné, ou clé d'un objet sans nom) contient le
+  texte, sans tenir compte de la casse ni des accents. La clé d'un objet
+  est celle de l'objet de l'hôte auquel l'élément est rattaché, sinon
+  l'identifiant de l'élément BPMN. Rend toujours une promesse de
+  `ObjectMatch[]` (`{ cle, libelle }`) : d'abord les libellés qui
+  commencent par le texte, puis les autres, chaque groupe par ordre
+  alphabétique. Texte vide : tous les objets placés. Lecture seule :
+  aucun changement, aucun événement.
+- **`select(cle)`** : sélectionne toutes les places de l'objet dans la
+  vue affichée, en ouvrant d'abord, au besoin, la première vue qui le
+  place ; amène la sélection dans l'écran (zoom inchangé) et émet
+  `selection` une seule fois, comme un clic. Rend une promesse de
+  booléen : `false`, sans rien changer, quand aucune vue ne place
+  l'objet. Disponible en lecture seule (où la sélection au clic surligne
+  désormais l'objet).
+- **Délégué `search(texte, candidats)`** : l'hôte reprend la main sur la
+  recherche, par exemple pour filtrer sur les propriétés de ses objets,
+  y compris celles des objets reliés. Il reçoit, une fois par recherche,
+  tous les objets placés (`SearchCandidate` : `{ cle, libelle, trouve,
+  objet }`, où `objet` porte `source` et `cible` pour une relation) et
+  rend les clés à garder, dans l'ordre voulu. Clés inconnues et doublons
+  ignorés ; rejet transmis tel quel ; réponse qui n'est pas un tableau de
+  chaînes → `TypeError`. Types publiés : `ObjectMatch`,
+  `SearchCandidate`, `CartographyObject`.
+- Par rapport à la première forme de ces méthodes, présente sur `main`
+  mais jamais publiée : `search` est asynchrone et rend
+  `{ cle, libelle }` au lieu de `{ slug, label }` (type `SearchResult`
+  retiré), dans l'ordre ci-dessus ; `select` prend la clé et rend une
+  promesse ; `select(null)` n'efface plus la sélection (`TypeError`,
+  comme dans urban-archimate) ; les annotations ne sont plus cherchées.
 - Le chargement se termine par `fit()` : un grand processus s'ouvre
   lisible et centré (auparavant réduit jusqu'à l'illisible pour tenir
   entier).

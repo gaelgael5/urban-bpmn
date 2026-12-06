@@ -44,12 +44,20 @@ import type {
   DropResult,
   EditorOptions,
   FitOptions,
-  SearchResult,
   LoadOptions,
+  ObjectKey,
+  ObjectMatch,
   PaletteChoice,
   ReferencedObject,
   SaveResult
 } from '../contract/types.ts';
+
+import {
+  delegatedMatches,
+  placedObjects,
+  searchCandidates,
+  searchObjects
+} from './objectSearch.ts';
 
 type Listener = (payload: unknown) => void;
 
@@ -92,6 +100,7 @@ export class UrbanBpmnEditor {
   private _references = new Map<string, ReferencedObject>();
   private _listeners = new Map<string, Set<Listener>>();
   private _importing = false;
+  private _switchingView = false;
   private _banner: HTMLElement | null = null;
   private _canvasHost: HTMLElement;
   private _panel: PropertyPanel | null = null;
@@ -192,8 +201,9 @@ export class UrbanBpmnEditor {
 
     eventBus.on('selection.changed', (event: any) => {
 
-      // an import clears the selection on its way: not a selection
-      if (this._importing) {
+      // an import, or select() opening a view, clears the selection on
+      // its way: not a selection
+      if (this._importing || this._switchingView) {
         return;
       }
 
@@ -215,7 +225,7 @@ export class UrbanBpmnEditor {
     }
   }
 
-  /** The host delegates (toolbox, drop, action, attach). */
+  /** The host delegates (toolbox, drop, action, attach, search). */
   get delegates(): Delegates {
     return this._delegates;
   }
@@ -361,82 +371,96 @@ export class UrbanBpmnEditor {
   }
 
   /**
-   * The named objects whose name matches `text` — case, accents and
-   * extra spaces ignored: exact names first, then names starting with
-   * the text, then names containing it (file order within each group).
-   * Returns the slug (element id, to pass to `select`) and the label
-   * (name). No change to the diagram.
+   * Searches the objects (elements and relations) placed in the views
+   * of the process — the main diagram and the plane of each collapsed
+   * sub-process: those whose label — the name drawn on the diagram, or
+   * the key of an object without name — contains the text, case and
+   * accents ignored. Resolves to their key and label; labels that start
+   * with the text first, then the others, each group in alphabetical
+   * order. An empty text lists every placed object; no process loaded
+   * gives an empty list.
+   *
+   * With the `search` delegate, the host chooses the result from every
+   * placed object (see `Delegates.search`).
+   *
+   * Read-only: nothing changes on the diagram, no event.
    */
-  search(text: string): SearchResult[] {
-    const query = fold(text);
+  async search(texte: string): Promise<ObjectMatch[]> {
+    if (typeof texte !== 'string') {
+      throw new TypeError('search : le texte cherché doit être une chaîne');
+    }
 
-    if (!query) {
+    if (!this._viewer.getDefinitions()) {
       return [];
     }
 
-    const found: (SearchResult & { rank: number })[] = [];
+    // the objects and their labels at the time of the call
+    const objects = placedObjects(this._viewer);
+    const delegate = this._delegates.search;
 
-    for (const element of this._viewer.get('elementRegistry').getAll()) {
-
-      // labels and diagram roots are not objects of the process
-      if (element.labelTarget || !element.parent) {
-        continue;
-      }
-
-      const label = labelOf(element.businessObject);
-      const folded = fold(label);
-
-      if (!folded) {
-        continue;
-      }
-
-      const rank = folded === query ? 0 : folded.startsWith(query) ? 1 : folded.includes(query) ? 2 : -1;
-
-      if (rank >= 0) {
-        found.push({ rank, slug: element.id, label });
-      }
+    if (!delegate) {
+      return searchObjects(objects.values(), texte);
     }
 
-    return found
-      .sort((a, b) => a.rank - b.rank)
-      .map(({ slug, label }) => ({ slug, label }));
+    const answer = await delegate(texte, searchCandidates(objects, texte));
+
+    return delegatedMatches(objects, answer);
   }
 
   /**
-   * Selects the object `slug` (element id, as `search` returns it) and
-   * scrolls it into view when it is off screen, without changing the
-   * zoom; `null` clears the selection. Emits `selection` as a click
-   * would. Returns false for an unknown slug (selection unchanged).
+   * Selects the object of the given key (as search() returns it):
+   * every place of it in the displayed view. When the displayed view
+   * does not place it, the first view that does is opened first. The
+   * selection is scrolled into sight when it is out of the screen, zoom
+   * unchanged. Emits `selection`, like a click; the process and the
+   * drawing do not change (works in read-only mode).
+   *
+   * Resolves to false, changing nothing, when no process is loaded or
+   * no view places the object.
    */
-  select(slug: string | null): boolean {
-    const selection = this._viewer.get('selection');
-
-    if (slug === null || slug === undefined) {
-      selection.select(null);
-
-      return true;
+  async select(cle: ObjectKey): Promise<boolean> {
+    if (typeof cle !== 'string') {
+      throw new TypeError('select : la clé de l\'objet doit être une chaîne');
     }
 
-    const element = this._viewer.get('elementRegistry').get(slug);
-
-    if (!element || element.labelTarget || !element.parent) {
+    if (!this._viewer.getDefinitions()) {
       return false;
     }
 
-    // an object inside a collapsed sub-process lives on its own plane
-    const canvas = this._viewer.get('canvas');
-    const root = rootOf(element);
+    const placed = placedObjects(this._viewer).get(cle);
 
-    if (canvas.getRootElement() !== root) {
-      canvas.setRootElement(root);
+    if (!placed) {
+      return false;
     }
 
-    selection.select(element);
+    const canvas = this._viewer.get('canvas');
+    const shown = canvas.getRootElement();
 
+    const view = placed.places.some((place) => rootOf(place) === shown)
+      ? shown
+      : rootOf(placed.places[0]);
+
+    if (view !== shown) {
+
+      // opening a view clears the selection on its way: not a selection
+      this._switchingView = true;
+
+      try {
+        canvas.setRootElement(view);
+      } finally {
+        this._switchingView = false;
+      }
+    }
+
+    const places = placed.places.filter((place) => rootOf(place) === view);
+
+    this._viewer.get('selection').select(places);
+
+    // hidden component: no screen to scroll on
     const { width, height } = canvas.getSize();
 
     if (width && height) {
-      canvas.scrollToElement(element, 80);
+      canvas.scrollToElement(places, 80);
     }
 
     return true;
@@ -1218,22 +1242,4 @@ export class UrbanBpmnEditor {
       listener(payload);
     }
   }
-}
-
-/** Text folded for searching: lower case, no accents, single spaces. */
-function fold(value: string | undefined | null): string {
-  return String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .join(' ');
-}
-
-/** The label of an object: its name, or the text of an annotation. */
-function labelOf(bo: any): string {
-  const label = bo?.name ?? (bo?.$type === 'bpmn:TextAnnotation' ? bo.text : '');
-
-  return String(label ?? '').trim();
 }

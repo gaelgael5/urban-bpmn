@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:urban="https://github.com/gaelgael5/urban-bpmn/schema/1.0"
+                  id="Definitions_recherche"
+                  targetNamespace="http://urban-bpmn.example/processes">
+  <bpmn:category id="Category_ventes">
+    <bpmn:categoryValue id="CategoryValue_ventes" value="Cadre de la commande" />
+  </bpmn:category>
+  <bpmn:collaboration id="Collaboration_vente">
+    <bpmn:participant id="Participant_vente" name="Vente en ligne" processRef="Process_vente">
+      <bpmn:extensionElements>
+        <urban:reference cle="PROC-VENTE" type="processus" />
+      </bpmn:extensionElements>
+    </bpmn:participant>
+    <bpmn:participant id="Participant_banque" name="Banque">
+      <bpmn:extensionElements>
+        <urban:reference cle="APP-PAIEMENT" type="application" />
+      </bpmn:extensionElements>
+    </bpmn:participant>
+    <bpmn:messageFlow id="Message_paiement" name="Demande de paiement" sourceRef="Task_payer" targetRef="Participant_banque" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_vente" isExecutable="false">
+    <bpmn:startEvent id="Start_recue" name="Commande reçue">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_verifier" name="Vérifier la commande">
+      <bpmn:documentation>Contrôle du stock et de l'adresse</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_payer" name="Payer la commande">
+      <bpmn:extensionElements>
+        <urban:reference cle="APP-BOUTIQUE" type="application" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="Data_ecrit">
+        <bpmn:targetRef>Data_commande_1</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:subProcess id="Sub_archiver" name="Archiver">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:task id="Task_classer" name="Classer le dossier">
+        <bpmn:extensionElements>
+          <urban:reference cle="APP-GED" type="application" />
+        </bpmn:extensionElements>
+      </bpmn:task>
+      <bpmn:task id="Task_tracer" name="Payer la commande">
+        <bpmn:extensionElements>
+          <urban:reference cle="APP-BOUTIQUE" type="application" />
+        </bpmn:extensionElements>
+      </bpmn:task>
+    </bpmn:subProcess>
+    <bpmn:endEvent id="End_fin">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataObject id="DataObject_commande" />
+    <bpmn:dataObjectReference id="Data_commande_1" name="Commande" dataObjectRef="DataObject_commande">
+      <bpmn:extensionElements>
+        <urban:reference cle="OBJ-COMMANDE" type="donnee" />
+      </bpmn:extensionElements>
+    </bpmn:dataObjectReference>
+    <bpmn:dataObjectReference id="Data_commande_2" name="Commande" dataObjectRef="DataObject_commande">
+      <bpmn:extensionElements>
+        <urban:reference cle="OBJ-COMMANDE" type="donnee" />
+      </bpmn:extensionElements>
+    </bpmn:dataObjectReference>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_recue" targetRef="Task_verifier" />
+    <bpmn:sequenceFlow id="Flow_2" name="valide" sourceRef="Task_verifier" targetRef="Task_payer" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_payer" targetRef="Sub_archiver" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Sub_archiver" targetRef="End_fin" />
+    <bpmn:textAnnotation id="Note_delai">
+      <bpmn:text>Délai de 48 h pour la commande</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Association_note" sourceRef="Task_verifier" targetRef="Note_delai" />
+    <bpmn:group id="Group_ventes" categoryValueRef="CategoryValue_ventes" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_vente">
+    <bpmndi:BPMNPlane id="BPMNPlane_vente" bpmnElement="Collaboration_vente">
+      <bpmndi:BPMNShape id="Participant_vente_di" bpmnElement="Participant_vente" isHorizontal="true">
+        <dc:Bounds x="120" y="40" width="900" height="320" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_recue_di" bpmnElement="Start_recue">
+        <dc:Bounds x="182" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_verifier_di" bpmnElement="Task_verifier">
+        <dc:Bounds x="260" y="140" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_payer_di" bpmnElement="Task_payer">
+        <dc:Bounds x="410" y="140" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_archiver_di" bpmnElement="Sub_archiver" isExpanded="false">
+        <dc:Bounds x="560" y="140" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_fin_di" bpmnElement="End_fin">
+        <dc:Bounds x="712" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Data_commande_1_di" bpmnElement="Data_commande_1">
+        <dc:Bounds x="382" y="265" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Data_commande_2_di" bpmnElement="Data_commande_2">
+        <dc:Bounds x="902" y="265" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_delai_di" bpmnElement="Note_delai">
+        <dc:Bounds x="370" y="60" width="160" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Group_ventes_di" bpmnElement="Group_ventes">
+        <dc:Bounds x="160" y="120" width="370" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_banque_di" bpmnElement="Participant_banque" isHorizontal="true">
+        <dc:Bounds x="120" y="420" width="900" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="218" y="180" />
+        <di:waypoint x="260" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="360" y="180" />
+        <di:waypoint x="410" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="510" y="180" />
+        <di:waypoint x="560" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="660" y="180" />
+        <di:waypoint x="712" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Data_ecrit_di" bpmnElement="Data_ecrit">
+        <di:waypoint x="440" y="220" />
+        <di:waypoint x="410" y="265" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_note_di" bpmnElement="Association_note">
+        <di:waypoint x="330" y="140" />
+        <di:waypoint x="380" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_paiement_di" bpmnElement="Message_paiement">
+        <di:waypoint x="480" y="220" />
+        <di:waypoint x="480" y="420" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_archiver">
+    <bpmndi:BPMNPlane id="BPMNPlane_archiver" bpmnElement="Sub_archiver">
+      <bpmndi:BPMNShape id="Task_classer_di" bpmnElement="Task_classer">
+        <dc:Bounds x="180" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_tracer_di" bpmnElement="Task_tracer">
+        <dc:Bounds x="330" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
