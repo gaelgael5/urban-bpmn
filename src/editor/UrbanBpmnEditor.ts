@@ -15,6 +15,7 @@
 
 import Modeler from 'bpmn-js/lib/Modeler';
 import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+import SelectionModule from 'diagram-js/lib/features/selection';
 
 import urbanModdle from '../moddle/urban.json';
 
@@ -32,7 +33,7 @@ import {
 } from '../references/reference.ts';
 
 import { exportDocument } from '../export/exportDocument.ts';
-import { drawnElements, modelFrame } from '../export/drawing.ts';
+import { drawnElements, modelFrame, rootOf } from '../export/drawing.ts';
 
 import { completeLayout, type LayoutReport } from '../layout/autoLayout.ts';
 
@@ -43,6 +44,7 @@ import type {
   DropResult,
   EditorOptions,
   FitOptions,
+  SearchResult,
   LoadOptions,
   PaletteChoice,
   ReferencedObject,
@@ -160,10 +162,11 @@ export class UrbanBpmnEditor {
 
     this._viewer = new ViewerClass({
       container: this._canvasHost,
-      additionalModules:
-        !this._readOnly && this._palette === 'atelier'
-          ? [ AtelierPaletteModule ]
-          : [],
+      additionalModules: this._readOnly
+
+        // read-only: selection (highlight, select()) without any editing
+        ? [ SelectionModule ]
+        : this._palette === 'atelier' ? [ AtelierPaletteModule ] : [],
       moddleExtensions: { urban: urbanModdle }
     });
 
@@ -187,37 +190,25 @@ export class UrbanBpmnEditor {
       }
     });
 
-    if (this._readOnly) {
+    eventBus.on('selection.changed', (event: any) => {
 
-      // the viewer has no selection service: report plain clicks
-      eventBus.on('element.click', (event: any) => {
-        const element = event.element;
+      // an import clears the selection on its way: not a selection
+      if (this._importing) {
+        return;
+      }
 
-        if (!element || element === this._viewer.get('canvas').getRootElement()) {
-          this._emitSelectionCleared();
-        } else {
-          this._emitSelection(element);
-        }
-      });
-    } else {
-      eventBus.on('selection.changed', (event: any) => {
+      const selected = event.newSelection && event.newSelection[0];
 
-        // an import clears the selection on its way: not a selection
-        if (this._importing) {
-          return;
-        }
+      this._panel?.setElement(selected || null);
 
-        const selected = event.newSelection && event.newSelection[0];
+      if (selected) {
+        this._emitSelection(selected);
+      } else {
+        this._emitSelectionCleared();
+      }
+    });
 
-        this._panel?.setElement(selected || null);
-
-        if (selected) {
-          this._emitSelection(selected);
-        } else {
-          this._emitSelectionCleared();
-        }
-      });
-
+    if (!this._readOnly) {
       eventBus.on('element.changed', (event: any) => {
         this._panel?.refresh(event.element);
       });
@@ -367,6 +358,88 @@ export class UrbanBpmnEditor {
     });
 
     return zoom;
+  }
+
+  /**
+   * The named objects whose name matches `text` — case, accents and
+   * extra spaces ignored: exact names first, then names starting with
+   * the text, then names containing it (file order within each group).
+   * Returns the slug (element id, to pass to `select`) and the label
+   * (name). No change to the diagram.
+   */
+  search(text: string): SearchResult[] {
+    const query = fold(text);
+
+    if (!query) {
+      return [];
+    }
+
+    const found: (SearchResult & { rank: number })[] = [];
+
+    for (const element of this._viewer.get('elementRegistry').getAll()) {
+
+      // labels and diagram roots are not objects of the process
+      if (element.labelTarget || !element.parent) {
+        continue;
+      }
+
+      const label = labelOf(element.businessObject);
+      const folded = fold(label);
+
+      if (!folded) {
+        continue;
+      }
+
+      const rank = folded === query ? 0 : folded.startsWith(query) ? 1 : folded.includes(query) ? 2 : -1;
+
+      if (rank >= 0) {
+        found.push({ rank, slug: element.id, label });
+      }
+    }
+
+    return found
+      .sort((a, b) => a.rank - b.rank)
+      .map(({ slug, label }) => ({ slug, label }));
+  }
+
+  /**
+   * Selects the object `slug` (element id, as `search` returns it) and
+   * scrolls it into view when it is off screen, without changing the
+   * zoom; `null` clears the selection. Emits `selection` as a click
+   * would. Returns false for an unknown slug (selection unchanged).
+   */
+  select(slug: string | null): boolean {
+    const selection = this._viewer.get('selection');
+
+    if (slug === null || slug === undefined) {
+      selection.select(null);
+
+      return true;
+    }
+
+    const element = this._viewer.get('elementRegistry').get(slug);
+
+    if (!element || element.labelTarget || !element.parent) {
+      return false;
+    }
+
+    // an object inside a collapsed sub-process lives on its own plane
+    const canvas = this._viewer.get('canvas');
+    const root = rootOf(element);
+
+    if (canvas.getRootElement() !== root) {
+      canvas.setRootElement(root);
+    }
+
+    selection.select(element);
+
+    const { width, height } = canvas.getSize();
+
+    if (width && height) {
+      canvas.scrollToElement(element, 80);
+    }
+
+    return true;
   }
 
   /** The current process as standard BPMN 2.0 XML, diagram included. */
@@ -1145,4 +1218,22 @@ export class UrbanBpmnEditor {
       listener(payload);
     }
   }
+}
+
+/** Text folded for searching: lower case, no accents, single spaces. */
+function fold(value: string | undefined | null): string {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** The label of an object: its name, or the text of an annotation. */
+function labelOf(bo: any): string {
+  const label = bo?.name ?? (bo?.$type === 'bpmn:TextAnnotation' ? bo.text : '');
+
+  return String(label ?? '').trim();
 }

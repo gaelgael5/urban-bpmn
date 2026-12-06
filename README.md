@@ -90,6 +90,15 @@ applied, or `null` when the element is not displayed (call it again once
 shown). Display only: no `changed` event, selection and document untouched.
 `load()` ends with a `fit()`.
 
+**Search and selection.** `search(text)` returns the objects whose name
+matches the text — case, accents and extra spaces ignored; exact names
+first, then names starting with the text, then names containing it — as
+`{ slug, label }` (`slug`: element id; `label`: name, or the text of an
+annotation). It changes nothing on the diagram. `select(slug)` selects that
+object and scrolls it into view when it is off screen (zoom unchanged),
+emitting `selection` as a click would; `select(null)` clears the
+selection; an unknown slug returns `false`. Both work in read-only mode.
+
 **Outputs.**
 `save()` returns the current process as standard BPMN 2.0 XML (references
 included); `exportSvg()` returns an SVG image. Events (`on` / `off`):

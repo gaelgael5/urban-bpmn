@@ -23,6 +23,7 @@ import bpmnFontCss from 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css?inl
 import type {
   Delegates,
   FitOptions,
+  SearchResult,
   LoadOptions,
   PaletteChoice,
   ReferencedObject,
@@ -328,6 +329,24 @@ export class UrbanBpmnElement extends HTMLElement {
    */
   fit(options: FitOptions = {}): number | null {
     return this._editor ? this._editor.fit(options) : null;
+  }
+
+  /**
+   * The objects whose name matches `text` (case and accents ignored):
+   * slug and label. No change to the diagram. Empty before a document
+   * is shown.
+   */
+  search(text: string): SearchResult[] {
+    return this._editor && this._inEditor ? this._editor.search(text) : [];
+  }
+
+  /**
+   * Selects the object `slug` (as `search` returns it) and scrolls it
+   * into view if needed; `null` clears the selection. Returns false for
+   * an unknown slug or before a document is shown.
+   */
+  select(slug: string | null): boolean {
+    return this._editor && this._inEditor ? this._editor.select(slug) : false;
   }
 
   /** Drops a host tool (see the drop delegate). */

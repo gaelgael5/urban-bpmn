@@ -12,6 +12,14 @@ Versionnage sémantique. Le paquet est publié sur PyPI
   défaut : un petit processus est agrandi sans excès), avec une marge
   `padding` (40 px). Rend le zoom appliqué, ou `null` si l'élément n'est
   pas affiché. Sans effet sur le document ni événement `changed`.
+- **`search(texte)`** : les objets dont le nom correspond au texte (casse,
+  accents et espaces ignorés ; noms exacts, puis commençant par, puis
+  contenant), rendus en `{ slug, label }`. Aucun changement sur le
+  diagramme.
+- **`select(slug)`** : sélectionne l'objet et le rend visible s'il est
+  hors écran (zoom inchangé), émet `selection` comme un clic ;
+  `select(null)` efface la sélection ; slug inconnu → `false`. Disponible
+  en lecture seule (où la sélection au clic surligne désormais l'objet).
 - Le chargement se termine par `fit()` : un grand processus s'ouvre
   lisible et centré (auparavant réduit jusqu'à l'illisible pour tenir
   entier).

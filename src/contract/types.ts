@@ -87,6 +87,16 @@ export interface FitOptions {
   padding?: number;
 }
 
+/** An object found by `search()`. */
+export interface SearchResult {
+
+  /** Element id, to pass to `select()`. */
+  slug: string;
+
+  /** Name of the object (text of an annotation). */
+  label: string;
+}
+
 /** Options accepted by `load`. */
 export interface LoadOptions {
 
