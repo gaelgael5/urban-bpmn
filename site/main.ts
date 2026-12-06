@@ -193,6 +193,12 @@ document.getElementById('charger-import')!.addEventListener('click', async () =>
   void rafraichirXml();
 });
 
+document.getElementById('recentrer')!.addEventListener('click', () => {
+  const zoom = editeur.fit();
+
+  dire(zoom === null ? 'Rien à recentrer.' : `Recentré, zoom ${ Math.round(zoom * 100) } %.`);
+});
+
 document.getElementById('lecture-seule')!.addEventListener('change', (event) => {
   editeur.readOnly = (event.target as HTMLInputElement).checked;
 });

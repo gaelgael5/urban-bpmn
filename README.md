@@ -80,6 +80,25 @@ confirmation) and proposes the host's member list as checkboxes, skipping
 already-placed members. A host error places nothing and shows the
 message.
 
+**Display.** `fit(options?)` centres the drawing in the visible surface
+and adjusts the zoom so that it is large enough to be read: the largest
+zoom that makes the drawing fit, kept between `minZoom` (readability floor,
+default `0.7`: a large process stays readable and is scrolled for the
+rest) and `maxZoom` (default `1.5`: a small process is enlarged, not blown
+up), with `padding` pixels around it (default `40`). It returns the zoom
+applied, or `null` when the element is not displayed (call it again once
+shown). Display only: no `changed` event, selection and document untouched.
+`load()` ends with a `fit()`.
+
+**Search and selection.** `search(text)` returns the objects whose name
+matches the text — case, accents and extra spaces ignored; exact names
+first, then names starting with the text, then names containing it — as
+`{ slug, label }` (`slug`: element id; `label`: name, or the text of an
+annotation). It changes nothing on the diagram. `select(slug)` selects that
+object and scrolls it into view when it is off screen (zoom unchanged),
+emitting `selection` as a click would; `select(null)` clears the
+selection; an unknown slug returns `false`. Both work in read-only mode.
+
 **Outputs.**
 `save()` returns the current process as standard BPMN 2.0 XML (references
 included); `exportSvg()` returns an SVG image. Events (`on` / `off`):

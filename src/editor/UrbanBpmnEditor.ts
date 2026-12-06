@@ -15,6 +15,7 @@
 
 import Modeler from 'bpmn-js/lib/Modeler';
 import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+import SelectionModule from 'diagram-js/lib/features/selection';
 
 import urbanModdle from '../moddle/urban.json';
 
@@ -32,6 +33,7 @@ import {
 } from '../references/reference.ts';
 
 import { exportDocument } from '../export/exportDocument.ts';
+import { drawnElements, modelFrame, rootOf } from '../export/drawing.ts';
 
 import { completeLayout, type LayoutReport } from '../layout/autoLayout.ts';
 
@@ -41,6 +43,8 @@ import type {
   Delegates,
   DropResult,
   EditorOptions,
+  FitOptions,
+  SearchResult,
   LoadOptions,
   PaletteChoice,
   ReferencedObject,
@@ -158,10 +162,11 @@ export class UrbanBpmnEditor {
 
     this._viewer = new ViewerClass({
       container: this._canvasHost,
-      additionalModules:
-        !this._readOnly && this._palette === 'atelier'
-          ? [ AtelierPaletteModule ]
-          : [],
+      additionalModules: this._readOnly
+
+        // read-only: selection (highlight, select()) without any editing
+        ? [ SelectionModule ]
+        : this._palette === 'atelier' ? [ AtelierPaletteModule ] : [],
       moddleExtensions: { urban: urbanModdle }
     });
 
@@ -185,37 +190,25 @@ export class UrbanBpmnEditor {
       }
     });
 
-    if (this._readOnly) {
+    eventBus.on('selection.changed', (event: any) => {
 
-      // the viewer has no selection service: report plain clicks
-      eventBus.on('element.click', (event: any) => {
-        const element = event.element;
+      // an import clears the selection on its way: not a selection
+      if (this._importing) {
+        return;
+      }
 
-        if (!element || element === this._viewer.get('canvas').getRootElement()) {
-          this._emitSelectionCleared();
-        } else {
-          this._emitSelection(element);
-        }
-      });
-    } else {
-      eventBus.on('selection.changed', (event: any) => {
+      const selected = event.newSelection && event.newSelection[0];
 
-        // an import clears the selection on its way: not a selection
-        if (this._importing) {
-          return;
-        }
+      this._panel?.setElement(selected || null);
 
-        const selected = event.newSelection && event.newSelection[0];
+      if (selected) {
+        this._emitSelection(selected);
+      } else {
+        this._emitSelectionCleared();
+      }
+    });
 
-        this._panel?.setElement(selected || null);
-
-        if (selected) {
-          this._emitSelection(selected);
-        } else {
-          this._emitSelectionCleared();
-        }
-      });
-
+    if (!this._readOnly) {
       eventBus.on('element.changed', (event: any) => {
         this._panel?.refresh(event.element);
       });
@@ -297,11 +290,9 @@ export class UrbanBpmnEditor {
       this._applyReferences();
       this._refreshIndicators();
 
-      // fitting needs a laid-out surface: a hidden editor (display:none,
-      // detached) keeps the default zoom instead of a 0 × 0 fit
-      if (this._canvasHost.clientWidth > 0 && this._canvasHost.clientHeight > 0) {
-        this._viewer.get('canvas').zoom('fit-viewport');
-      }
+      // centred and readable; a hidden editor (display:none, detached)
+      // keeps the default zoom until the host calls fit() once shown
+      this.fit();
 
       // a load starts without selection
       this._panel?.setElement(null);
@@ -314,6 +305,141 @@ export class UrbanBpmnEditor {
     } finally {
       this._importing = false;
     }
+  }
+
+  /**
+   * Centres the drawing in the visible surface and adjusts the zoom so
+   * that it is large enough to be read: the largest zoom that makes the
+   * drawing fit, kept between `minZoom` (readability floor) and
+   * `maxZoom`. Returns the zoom applied, or null when the surface is not
+   * displayed (nothing to fit into). Display only: no `changed` event,
+   * the selection and the document are untouched.
+   */
+  fit(options: FitOptions = {}): number | null {
+    const minZoom = options.minZoom ?? 0.7;
+    const maxZoom = options.maxZoom ?? 1.5;
+    const padding = options.padding ?? 40;
+
+    for (const [ name, value ] of Object.entries({ minZoom, maxZoom, padding })) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (name !== 'padding' && value === 0)) {
+        throw new RangeError(`fit : ${ name } doit être un nombre positif`);
+      }
+    }
+
+    if (minZoom > maxZoom) {
+      throw new RangeError('fit : minZoom ne peut pas dépasser maxZoom');
+    }
+
+    const canvas = this._viewer.get('canvas');
+    const { width, height } = canvas.getSize();
+
+    if (!width || !height) {
+      return null;
+    }
+
+    // the drawing's frame comes from the model, not from the rendered SVG
+    const frame = modelFrame(drawnElements(this._viewer));
+
+    const zoom = frame
+      ? Math.min(maxZoom, Math.max(minZoom, Math.min(
+        (width - 2 * padding) / Math.max(frame.width, 1),
+        (height - 2 * padding) / Math.max(frame.height, 1))))
+      : 1;
+
+    const centre = frame
+      ? { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 }
+      : { x: width / 2, y: height / 2 };
+
+    canvas.viewbox({
+      x: centre.x - width / zoom / 2,
+      y: centre.y - height / zoom / 2,
+      width: width / zoom,
+      height: height / zoom
+    });
+
+    return zoom;
+  }
+
+  /**
+   * The named objects whose name matches `text` — case, accents and
+   * extra spaces ignored: exact names first, then names starting with
+   * the text, then names containing it (file order within each group).
+   * Returns the slug (element id, to pass to `select`) and the label
+   * (name). No change to the diagram.
+   */
+  search(text: string): SearchResult[] {
+    const query = fold(text);
+
+    if (!query) {
+      return [];
+    }
+
+    const found: (SearchResult & { rank: number })[] = [];
+
+    for (const element of this._viewer.get('elementRegistry').getAll()) {
+
+      // labels and diagram roots are not objects of the process
+      if (element.labelTarget || !element.parent) {
+        continue;
+      }
+
+      const label = labelOf(element.businessObject);
+      const folded = fold(label);
+
+      if (!folded) {
+        continue;
+      }
+
+      const rank = folded === query ? 0 : folded.startsWith(query) ? 1 : folded.includes(query) ? 2 : -1;
+
+      if (rank >= 0) {
+        found.push({ rank, slug: element.id, label });
+      }
+    }
+
+    return found
+      .sort((a, b) => a.rank - b.rank)
+      .map(({ slug, label }) => ({ slug, label }));
+  }
+
+  /**
+   * Selects the object `slug` (element id, as `search` returns it) and
+   * scrolls it into view when it is off screen, without changing the
+   * zoom; `null` clears the selection. Emits `selection` as a click
+   * would. Returns false for an unknown slug (selection unchanged).
+   */
+  select(slug: string | null): boolean {
+    const selection = this._viewer.get('selection');
+
+    if (slug === null || slug === undefined) {
+      selection.select(null);
+
+      return true;
+    }
+
+    const element = this._viewer.get('elementRegistry').get(slug);
+
+    if (!element || element.labelTarget || !element.parent) {
+      return false;
+    }
+
+    // an object inside a collapsed sub-process lives on its own plane
+    const canvas = this._viewer.get('canvas');
+    const root = rootOf(element);
+
+    if (canvas.getRootElement() !== root) {
+      canvas.setRootElement(root);
+    }
+
+    selection.select(element);
+
+    const { width, height } = canvas.getSize();
+
+    if (width && height) {
+      canvas.scrollToElement(element, 80);
+    }
+
+    return true;
   }
 
   /** The current process as standard BPMN 2.0 XML, diagram included. */
@@ -1092,4 +1218,22 @@ export class UrbanBpmnEditor {
       listener(payload);
     }
   }
+}
+
+/** Text folded for searching: lower case, no accents, single spaces. */
+function fold(value: string | undefined | null): string {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** The label of an object: its name, or the text of an annotation. */
+function labelOf(bo: any): string {
+  const label = bo?.name ?? (bo?.$type === 'bpmn:TextAnnotation' ? bo.text : '');
+
+  return String(label ?? '').trim();
 }
