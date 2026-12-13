@@ -101,7 +101,8 @@ export interface EditorOptions {
 
   /**
    * Read-only mode: the diagram can be explored (zoom, pan,
-   * selection) but not modified, and no modification event is emitted.
+   * selection, Shift + click, lasso) but not modified — no copy or
+   * paste — and no modification event is emitted.
    */
   readOnly?: boolean;
 
@@ -358,7 +359,11 @@ export interface ChangedEvent {
   scope: string;
 }
 
-/** Emitted when an element is selected (or the selection is cleared). */
+/**
+ * Emitted when the selection changes (or is cleared). With several
+ * elements selected (Shift + click, lasso, paste), it describes the
+ * first one — the one the property panel shows.
+ */
 export interface SelectionEvent {
 
   /** Key of the attached host object, if the element carries one. */

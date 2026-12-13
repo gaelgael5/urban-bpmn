@@ -181,6 +181,31 @@ is attached through the property panel's "Rattacher…" button — the
 `attach` delegate opens the host's own picker — and a reference can be
 removed; attached elements carry a discreet indicator.
 
+## Selection and clipboard
+
+Mouse and keyboard gestures (Ctrl is Cmd on macOS); the keyboard acts
+once the drawing has the focus, that is after a click in it.
+
+| Gesture | Effect | Read-only |
+|---------|--------|-----------|
+| Click | Selects an element | yes |
+| Shift + click | Adds an element to the selection, or removes it | yes |
+| Shift + drag | Lasso, from the background or from an element (which does not move): selects the elements entirely inside the rectangle, links included | yes |
+| Ctrl + C / Ctrl + X | Copies / cuts the selection | — |
+| Ctrl + V | Pastes at once, centred under the pointer (in the middle of the visible part when the pointer is elsewhere) | — |
+| Ctrl + D | Duplicates the selection: the copy follows the pointer until a click | — |
+
+A paste is one modification (one `changed` event, undone by one Ctrl + Z)
+and the pasted elements become the selection. It goes into the deepest
+shape under the pointer that may receive them under the BPMN rules (a
+lane, a pool, an expanded sub-process…), else into one of its parents,
+else into the displayed view; in a collaboration, outside any pool,
+nothing is pasted and a banner says why. Links come along only between
+copied elements. A copied element keeps its attachment to the host object
+— the same object is then placed twice — and its indicator. The clipboard
+belongs to the editor: copies do not reach the system clipboard. With
+several elements selected, the `selection` event describes the first one.
+
 ## Automatic layout
 
 bpmn-js only shows what is drawn (`bpmndi`), while a process written by an

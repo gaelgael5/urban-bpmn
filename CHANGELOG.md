@@ -3,6 +3,35 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
+## 0.4.1 — non publié
+
+- **Copier-coller** au clavier : Ctrl + C copie la sélection, Ctrl + X la
+  coupe, Ctrl + V la colle aussitôt, centrée sous le pointeur (au milieu
+  de la partie visible quand le pointeur est ailleurs) — au lieu de la
+  laisser suspendue au pointeur jusqu'à un clic, ce qui, dans le composant
+  web, ne posait souvent rien. Un collage est une seule modification (un
+  événement `changed`, annulée par un seul Ctrl + Z) ; ce qui est collé
+  devient la sélection. Il va dans la forme la plus profonde sous le
+  pointeur qui peut le recevoir selon les règles BPMN (couloir, piscine,
+  sous-processus déplié…), sinon dans l'un de ses parents, sinon dans la
+  vue affichée ; dans une collaboration, hors de toute piscine, rien
+  n'est collé et un bandeau l'explique. Seuls les liens entre éléments
+  copiés suivent. Un élément rattaché garde sa clé (l'objet de l'hôte est
+  alors placé deux fois) et son indicateur. Le presse-papiers est celui
+  de l'éditeur, pas celui du système.
+- **Ctrl + D** (dupliquer) et les outils lancés au clavier : la copie suit
+  le pointeur et un clic la pose, même sans croiser de bord de forme —
+  dans le shadow DOM, diagram-js ne trouvait pas la forme survolée.
+- **Sélection multiple** : Maj + clic ajoute un élément à la sélection ou
+  l'en retire ; **lasso** : Maj + glisser, depuis le fond ou depuis un
+  élément (qui ne bouge pas), choisit les éléments entièrement entourés,
+  liens compris. Les deux gestes marchent aussi en lecture seule (le
+  lasso y est nouveau).
+- Les indicateurs de rattachement suivent désormais toute modification
+  (collage, annulation, rétablissement).
+- Documenté : avec plusieurs éléments sélectionnés, l'événement
+  `selection` décrit le premier.
+
 ## 0.4.0 — 6 décembre 2026
 
 **Rupture** par rapport à 0.3.0 : `search` et `select` s'alignent sur le

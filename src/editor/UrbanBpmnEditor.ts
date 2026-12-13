@@ -16,10 +16,14 @@
 import Modeler from 'bpmn-js/lib/Modeler';
 import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
 import SelectionModule from 'diagram-js/lib/features/selection';
+import LassoToolModule from 'diagram-js/lib/features/lasso-tool';
 
 import urbanModdle from '../moddle/urban.json';
 
 import AtelierPaletteModule from '../palette/AtelierPaletteModule.ts';
+
+import ShadowHoverFixModule from './ShadowHoverFixModule.ts';
+import { pasteAt } from './clipboard.ts';
 
 import { PropertyPanel } from '../properties/PropertyPanel.ts';
 
@@ -109,6 +113,9 @@ export class UrbanBpmnEditor {
   private _armedTool: ArmedTool | null = null;
   private _placing = false;
 
+  /** Pointer over the drawing (viewport coordinates), for Ctrl + V. */
+  private _pointer: Point | null = null;
+
   constructor(options: EditorOptions) {
     this._container = options.container;
     this._delegates = options.delegates || {};
@@ -173,13 +180,37 @@ export class UrbanBpmnEditor {
       container: this._canvasHost,
       additionalModules: this._readOnly
 
-        // read-only: selection (highlight, select()) without any editing
-        ? [ SelectionModule ]
-        : this._palette === 'atelier' ? [ AtelierPaletteModule ] : [],
+        // read-only: selection (click, Shift + click, lasso, select())
+        // without any editing
+        ? [ SelectionModule, LassoToolModule ]
+        : [
+          ...(this._palette === 'atelier' ? [ AtelierPaletteModule ] : []),
+          ShadowHoverFixModule
+        ],
       moddleExtensions: { urban: urbanModdle }
     });
 
     if (!this._readOnly) {
+
+      // Ctrl + V pastes at once, under the pointer (see clipboard.ts)
+      const editorActions = this._viewer.get('editorActions', false);
+
+      if (editorActions && editorActions.isRegistered('paste')) {
+        editorActions.unregister('paste');
+        editorActions.register('paste', () => this._pasteHere());
+      }
+
+      // the pointer over the drawing (not over the palette)
+      this._canvasHost.addEventListener('pointermove', (event) => {
+        const overPalette = event.target instanceof Element && event.target.closest('.djs-palette');
+
+        this._pointer = overPalette ? null : { x: event.clientX, y: event.clientY };
+      });
+
+      this._canvasHost.addEventListener('pointerleave', () => {
+        this._pointer = null;
+      });
+
       this._panel = new PropertyPanel({
         parent: this._container,
         getViewer: () => this._viewer,
@@ -194,6 +225,10 @@ export class UrbanBpmnEditor {
     // one modification = one command = one 'changed' event; nothing
     // is emitted while an import applies the reference names
     eventBus.on('commandStack.changed', () => {
+
+      // the reference dots follow the elements: pasted, undone, redone
+      this._refreshIndicators();
+
       if (!this._importing) {
         this._emit('changed', { scope: 'model' });
       }
@@ -1146,6 +1181,26 @@ export class UrbanBpmnEditor {
       x: viewbox.x + viewbox.width / 2,
       y: viewbox.y + viewbox.height / 2
     };
+  }
+
+  /**
+   * Ctrl + V: pastes the copied elements under the pointer, or in the
+   * middle of the visible area when the pointer is not over the drawing.
+   * Where nothing can receive them, a banner says so and nothing changes.
+   */
+  private _pasteHere(): void {
+    const point = this._pointer
+      ? this._clientPosition(this._pointer.x, this._pointer.y)
+      : this._viewportCenter();
+
+    const outcome = pasteAt(this._viewer, point);
+
+    if (outcome && 'refused' in outcome) {
+      this._showAvertissement('', {
+        message: 'Impossible de coller ici : placez le pointeur sur une zone '
+          + 'qui peut recevoir ces éléments (une piscine, par exemple).'
+      });
+    }
   }
 
   private _showAvertissement(cle: string, avertissement: Avertissement): void {
