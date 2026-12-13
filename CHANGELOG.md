@@ -3,7 +3,7 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
-## 0.4.1 — non publié
+## 0.4.1 — 13 décembre 2026
 
 - **Copier-coller** au clavier : Ctrl + C copie la sélection, Ctrl + X la
   coupe, Ctrl + V la colle aussitôt, centrée sous le pointeur (au milieu
