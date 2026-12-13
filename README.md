@@ -161,8 +161,12 @@ delegates: {
 `save()` returns the current process as standard BPMN 2.0 XML (references
 included); `exportSvg()` returns an SVG image. Events (`on` / `off`):
 `changed` — exactly one per modification, none in read-only mode or during
-load; `selection` — `{ cle?, elementId, type }`, cleared as
-`{ elementId: undefined, type: null }`; `import.done` — `{ warnings }`.
+load; `selection` — the first selected element `{ cle?, elementId, type }`
+plus the whole selection `elements` (one `{ cle?, elementId, type }` per
+selected element, in selection order; a selected label counts as its
+element, once) and `count`; cleared as `{ elementId: undefined, type: null,
+elements: [], count: 0 }`; `import.done` — `{ warnings }`; `copy` —
+`{ count }`; `paste` — the paste report (see below).
 
 **Errors.** An invalid XML is refused (`load` rejects) with the
 bpmn-moddle message; import warnings are returned and emitted to the host.
@@ -191,20 +195,53 @@ once the drawing has the focus, that is after a click in it.
 | Click | Selects an element | yes |
 | Shift + click | Adds an element to the selection, or removes it | yes |
 | Shift + drag | Lasso, from the background or from an element (which does not move): selects the elements entirely inside the rectangle, links included | yes |
-| Ctrl + C / Ctrl + X | Copies / cuts the selection | — |
-| Ctrl + V | Pastes at once, centred under the pointer (in the middle of the visible part when the pointer is elsewhere) | — |
-| Ctrl + D | Duplicates the selection: the copy follows the pointer until a click | — |
+| Ctrl + C / Ctrl + X | Copies / cuts the selection — like `copy()` | — |
+| Ctrl + V | Pastes at once, centred under the pointer (in the middle of the visible part when the pointer is elsewhere) — like `paste()` | — |
+| Ctrl + D | Duplicates the selection: the copy follows the pointer until a click (the clipboard is not used, no `copy` / `paste` event) | — |
 
-A paste is one modification (one `changed` event, undone by one Ctrl + Z)
-and the pasted elements become the selection. It goes into the deepest
-shape under the pointer that may receive them under the BPMN rules (a
-lane, a pool, an expanded sub-process…), else into one of its parents,
-else into the displayed view; in a collaboration, outside any pool,
-nothing is pasted and a banner says why. Links come along only between
-copied elements. A copied element keeps its attachment to the host object
-— the same object is then placed twice — and its indicator. The clipboard
-belongs to the editor: copies do not reach the system clipboard. With
-several elements selected, the `selection` event describes the first one.
+The host has the same gestures as methods, with the names of
+urban-archimate — but not its behaviour: a BPMN paste creates **new**
+BPMN elements, and the clipboard belongs to each editor (not the
+system's, not shared with other editors of the page; it survives loading
+another process).
+
+- `copy()` keeps the selection of the displayed view for a paste: the
+  selected elements, relations, notes and frames, with what is drawn
+  inside them, and the relations between copied elements. It is a
+  snapshot: later changes to the originals do not reach it. It returns
+  how many objects were copied and emits `copy` (`{ count }`) — so do
+  Ctrl + C and Ctrl + X; `0`, without event, when nothing is selected (the
+  previous copy stays), in read-only mode or without process.
+- `paste(position?)` pastes in **one** modification (one `changed` event,
+  undone by one Ctrl + Z); the pasted elements become the selection.
+  `position` is where the top-left corner of the group goes, in diagram
+  coordinates; without it, the group is centred under the pointer when
+  the pointer is over the drawing, otherwise in the middle of the visible
+  part. The group goes into the deepest shape there that may receive it
+  under the BPMN rules (a lane, a pool, an expanded sub-process…), else
+  into one of its parents, else into the displayed view. A copied element
+  keeps its attachment to the host object — that object is then placed
+  once more — and its indicator. A position that is not `{ x, y }` rejects
+  with a `TypeError`.
+- The promise resolves to the **paste report**, also emitted as `paste`:
+
+  ```ts
+  interface PasteReport {
+    placed: ObjectKey[];   // keys of the pasted elements and relations, as search() gives them
+    notes: number;         // text annotations pasted
+    frames: number;        // groups pasted
+    refusal?: string;      // why nothing was pasted
+  }
+  ```
+
+  When nothing can receive the group (in a collaboration, outside any
+  pool), nothing changes and `refusal` holds the message the component
+  also shows in a banner. It resolves to `null`, doing nothing, when
+  nothing is copied, in read-only mode, without process, or while a drop
+  is under way.
+- `canPaste()` tells whether `paste()` would paste: something is copied,
+  a process is loaded, and the editor is not read-only — to grey out a
+  host "Paste" button (read it again on the `copy` event).
 
 ## Automatic layout
 

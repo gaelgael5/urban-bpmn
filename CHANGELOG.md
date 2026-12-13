@@ -11,26 +11,49 @@ Versionnage sémantique. Le paquet est publié sur PyPI
   laisser suspendue au pointeur jusqu'à un clic, ce qui, dans le composant
   web, ne posait souvent rien. Un collage est une seule modification (un
   événement `changed`, annulée par un seul Ctrl + Z) ; ce qui est collé
-  devient la sélection. Il va dans la forme la plus profonde sous le
-  pointeur qui peut le recevoir selon les règles BPMN (couloir, piscine,
+  devient la sélection. Il va dans la forme la plus profonde à cet endroit
+  qui peut le recevoir selon les règles BPMN (couloir, piscine,
   sous-processus déplié…), sinon dans l'un de ses parents, sinon dans la
   vue affichée ; dans une collaboration, hors de toute piscine, rien
   n'est collé et un bandeau l'explique. Seuls les liens entre éléments
   copiés suivent. Un élément rattaché garde sa clé (l'objet de l'hôte est
-  alors placé deux fois) et son indicateur. Le presse-papiers est celui
-  de l'éditeur, pas celui du système.
+  alors placé une fois de plus) et son indicateur.
+- **`copy()`, `paste(position?)`, `canPaste()`** sur l'élément et la
+  façade, et les événements **`copy`** (`{ count }`) et **`paste`** (le
+  compte rendu `PasteReport`) : les noms d'urban-archimate, avec un
+  comportement propre au BPMN — un collage crée de **nouveaux** éléments
+  BPMN, et le presse-papiers est celui de l'éditeur (ni celui du système,
+  ni partagé entre les éditeurs de la page ; il survit au chargement d'un
+  autre processus). `copy()` rend le nombre d'objets copiés (un
+  instantané : les modifications ultérieures des originaux ne l'atteignent
+  pas) ; Ctrl + C et Ctrl + X émettent aussi `copy`. `paste(position)`
+  pose le coin haut gauche du groupe à la position, en coordonnées du
+  dessin ; sans position, comme Ctrl + V. Le compte rendu donne `placed`
+  (les clés des éléments et relations collés, comme `search()` les rend :
+  clé de l'objet de l'hôte, sinon identifiant du nouvel élément BPMN),
+  `notes`, `frames` et, quand rien n'a pu être collé, `refusal` (le
+  message du bandeau). `paste()` rend `null` sans rien faire quand rien
+  n'est copié, en lecture seule, sans processus ou pendant une pose ; une
+  position qui n'est pas `{ x, y }` la fait rejeter (`TypeError`).
+  `canPaste()` dit si `paste()` collerait.
 - **Ctrl + D** (dupliquer) et les outils lancés au clavier : la copie suit
   le pointeur et un clic la pose, même sans croiser de bord de forme —
   dans le shadow DOM, diagram-js ne trouvait pas la forme survolée.
+  Dupliquer ne passe pas par le presse-papiers : ni `copy`, ni `paste`.
 - **Sélection multiple** : Maj + clic ajoute un élément à la sélection ou
   l'en retire ; **lasso** : Maj + glisser, depuis le fond ou depuis un
   élément (qui ne bouge pas), choisit les éléments entièrement entourés,
   liens compris. Les deux gestes marchent aussi en lecture seule (le
   lasso y est nouveau).
+- L'événement **`selection`** donne toute la sélection, comme
+  urban-archimate : en plus du premier élément (`cle`, `elementId`,
+  `type`, inchangés), `elements` — un `{ cle?, elementId, type }` par
+  élément sélectionné, dans l'ordre de la sélection — et `count`. Une
+  étiquette sélectionnée compte pour son élément, une seule fois :
+  `elementId` est désormais celui de l'élément BPMN, et non plus celui de
+  l'étiquette (`…_label`).
 - Les indicateurs de rattachement suivent désormais toute modification
   (collage, annulation, rétablissement).
-- Documenté : avec plusieurs éléments sélectionnés, l'événement
-  `selection` décrit le premier.
 
 ## 0.4.0 — 6 décembre 2026
 

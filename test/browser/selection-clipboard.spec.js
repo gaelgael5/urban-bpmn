@@ -189,11 +189,20 @@ describe('copier-coller', () => {
     const element = await loaded();
     const before = drawnElements(element).length;
 
+    const copied = vi.fn();
+    element.addEventListener('copy', (event) => copied(event.detail));
+
     await clickOn(element, 'Task_review');
     await userEvent.keyboard('{Control>}c{/Control}');
 
+    expect(copied).toHaveBeenCalledTimes(1);
+    expect(copied).toHaveBeenCalledWith({ count: 1 });
+    expect(element.canPaste()).toBe(true);
+
     const changed = vi.fn();
+    const pastes = vi.fn();
     element.addEventListener('changed', changed);
+    element.addEventListener('paste', (event) => pastes(event.detail));
 
     await moveTo(element, 450, 420);
     await userEvent.keyboard('{Control>}v{/Control}');
@@ -202,6 +211,9 @@ describe('copier-coller', () => {
     expect(changed).toHaveBeenCalledTimes(1);
 
     const [ copy ] = pasted(element);
+
+    expect(pastes).toHaveBeenCalledTimes(1);
+    expect(pastes).toHaveBeenCalledWith({ placed: [ copy.id ], notes: 0, frames: 0 });
 
     expect(copy.id).not.toBe('Task_review');
     expect(copy.businessObject.$type).toBe('bpmn:UserTask');
@@ -326,6 +338,9 @@ describe('copier-coller', () => {
     const changed = vi.fn();
     element.addEventListener('changed', changed);
 
+    const pastes = vi.fn();
+    element.addEventListener('paste', (event) => pastes(event.detail));
+
     // between the two pools
     await moveTo(element, 600, 390);
     await userEvent.keyboard('{Control>}v{/Control}');
@@ -333,6 +348,12 @@ describe('copier-coller', () => {
     expect(drawnElements(element)).toHaveLength(before);
     expect(changed).not.toHaveBeenCalled();
     expect(banner(element)?.textContent).toContain('Impossible de coller ici');
+    expect(pastes).toHaveBeenCalledWith({
+      placed: [],
+      notes: 0,
+      frames: 0,
+      refusal: banner(element).querySelector('.ub-avertissement-message').textContent
+    });
 
     // the closed pool (a black box) takes nothing either
     banner(element).querySelector('.ub-avertissement-fermer').click();
@@ -348,10 +369,14 @@ describe('copier-coller', () => {
     const element = await loaded();
     const before = drawnElements(element).length;
 
+    const copied = vi.fn();
+    element.addEventListener('copy', (event) => copied(event.detail));
+
     await clickOn(element, 'EndEvent_rejected');
     await userEvent.keyboard('{Control>}x{/Control}');
 
     expect(shape(element, 'EndEvent_rejected')).toBeUndefined();
+    expect(copied).toHaveBeenCalledWith({ count: 1 });
 
     await moveTo(element, 700, 420);
     await userEvent.keyboard('{Control>}v{/Control}');
@@ -366,6 +391,10 @@ describe('copier-coller', () => {
   it('Ctrl + D duplique : la copie suit le pointeur et un clic la pose, même sans croiser de bord', async () => {
     const element = await loaded();
     const before = drawnElements(element).length;
+
+    const events = vi.fn();
+    element.addEventListener('copy', events);
+    element.addEventListener('paste', events);
 
     await clickOn(element, 'Task_ship');
 
@@ -382,6 +411,10 @@ describe('copier-coller', () => {
 
     expect(copy.businessObject.$type).toBe('bpmn:ServiceTask');
     expect(copy.parent.id).toBe('Process_order');
+
+    // a duplicate does not go through the clipboard
+    expect(events).not.toHaveBeenCalled();
+    expect(element.canPaste()).toBe(false);
   });
 
   it('en lecture seule, Ctrl + C / Ctrl + V ne font rien', async () => {
@@ -394,5 +427,254 @@ describe('copier-coller', () => {
     await userEvent.keyboard('{Control>}v{/Control}');
 
     expect(drawnElements(element)).toHaveLength(before);
+  });
+});
+
+describe('événement selection : toute la sélection', () => {
+
+  it('donne le premier élément, la liste dans l\'ordre de la sélection et le nombre', async () => {
+    const element = await loaded();
+    const selection = vi.fn();
+
+    element.addEventListener('selection', (event) => selection(event.detail));
+
+    await clickOn(element, 'Task_review');
+    await clickOn(element, 'Gateway_valid', { shift: true });
+
+    expect(selection).toHaveBeenLastCalledWith({
+      cle: undefined,
+      elementId: 'Task_review',
+      type: 'bpmn:UserTask',
+      elements: [
+        { cle: undefined, elementId: 'Task_review', type: 'bpmn:UserTask' },
+        { cle: undefined, elementId: 'Gateway_valid', type: 'bpmn:ExclusiveGateway' }
+      ],
+      count: 2
+    });
+  });
+
+  it('une étiquette compte pour son élément, une seule fois', async () => {
+    const element = await loaded();
+    const diagram = diagramOf(element);
+    const selection = vi.fn();
+
+    element.addEventListener('selection', (event) => selection(event.detail));
+
+    const flow = shape(element, 'Flow_ship');
+
+    diagram.get('selection').select([ flow.label ]);
+
+    expect(selection).toHaveBeenLastCalledWith(expect.objectContaining({
+      elementId: 'Flow_ship',
+      elements: [ { cle: undefined, elementId: 'Flow_ship', type: 'bpmn:SequenceFlow' } ],
+      count: 1
+    }));
+
+    diagram.get('selection').select([ flow, flow.label ]);
+
+    expect(selection).toHaveBeenLastCalledWith(expect.objectContaining({ count: 1 }));
+  });
+
+  it('en lecture seule aussi, avec le lasso', async () => {
+    const element = await loaded(orderProcessXml, { 'read-only': '' });
+    const selection = vi.fn();
+
+    element.addEventListener('selection', (event) => selection(event.detail));
+
+    await drag(element, { x: 250, y: 115 }, { x: 500, y: 235 }, { shift: true });
+
+    const detail = selection.mock.calls.at(-1)[0];
+
+    expect(detail.elements.map((entry) => entry.elementId)).toEqual(
+      expect.arrayContaining([ 'Task_review', 'Gateway_valid', 'Flow_decide' ]));
+    expect(detail.count).toBe(detail.elements.length);
+    expect(new Set(detail.elements.map((entry) => entry.elementId)).size).toBe(detail.count);
+  });
+
+  it('vidée : aucun élément', async () => {
+    const element = await loaded();
+    const selection = vi.fn();
+
+    element.addEventListener('selection', (event) => selection(event.detail));
+
+    await clickOn(element, 'Task_review');
+    diagramOf(element).get('selection').select(null);
+
+    expect(selection).toHaveBeenLastCalledWith({
+      cle: undefined,
+      elementId: undefined,
+      type: null,
+      elements: [],
+      count: 0
+    });
+  });
+});
+
+describe('copy(), paste(position?), canPaste()', () => {
+
+  function select(element, ...ids) {
+    diagramOf(element).get('selection').select(ids.map((id) => shape(element, id)));
+  }
+
+  it('copy() retient la sélection, rend le nombre d\'objets copiés et émet copy', async () => {
+    const element = await loaded();
+    const copied = vi.fn();
+
+    element.addEventListener('copy', (event) => copied(event.detail));
+
+    expect(element.canPaste()).toBe(false);
+
+    // the flow between two copied elements comes along
+    select(element, 'Task_review', 'Gateway_valid');
+
+    expect(element.copy()).toBe(3);
+    expect(copied).toHaveBeenCalledTimes(1);
+    expect(copied).toHaveBeenCalledWith({ count: 3 });
+    expect(element.canPaste()).toBe(true);
+
+    // nothing selected: 0, no event, the copy stays
+    select(element);
+
+    expect(element.copy()).toBe(0);
+    expect(copied).toHaveBeenCalledTimes(1);
+    expect(element.canPaste()).toBe(true);
+  });
+
+  it('paste(position) pose le coin haut gauche du groupe à la position, en une modification', async () => {
+    const element = await loaded();
+    const before = drawnElements(element).length;
+
+    select(element, 'Task_review', 'Gateway_valid');
+    element.copy();
+
+    const changed = vi.fn();
+    const pastes = vi.fn();
+    element.addEventListener('changed', changed);
+    element.addEventListener('paste', (event) => pastes(event.detail));
+
+    const report = await element.paste({ x: 300, y: 400 });
+
+    const copies = pasted(element);
+    const task = copies.find((copy) => copy.businessObject.$type === 'bpmn:UserTask');
+    const gateway = copies.find((copy) => copy.businessObject.$type === 'bpmn:ExclusiveGateway');
+    const flow = copies.find((copy) => copy.waypoints);
+
+    expect(drawnElements(element)).toHaveLength(before + 3);
+    expect(changed).toHaveBeenCalledTimes(1);
+
+    // the task is the top-left element of the group; the gateway
+    // label (above the gateway) sets the top
+    const label = shape(element, 'Gateway_valid').label;
+    const top = Math.min(shape(element, 'Task_review').y, label.y);
+
+    expect(task.x).toBeCloseTo(300, 0);
+    expect(task.y).toBeCloseTo(400 + shape(element, 'Task_review').y - top, 0);
+    expect(gateway.x - task.x).toBe(shape(element, 'Gateway_valid').x - shape(element, 'Task_review').x);
+
+    expect(report).toEqual({ placed: expect.any(Array), notes: 0, frames: 0 });
+    expect([ ...report.placed ].sort()).toEqual([ task.id, gateway.id, flow.id ].sort());
+    expect(pastes).toHaveBeenCalledWith(report);
+
+    // one undo removes the whole paste
+    diagramOf(element).get('commandStack').undo();
+    expect(drawnElements(element)).toHaveLength(before);
+  });
+
+  it('le compte rendu donne les clés comme search() : clé de l\'hôte, sinon nouvel identifiant ; notes et cadres à part', async () => {
+    const element = await loaded(rechercheXml);
+
+    // 5 shapes, and the 3 links between them: Flow_2, the association
+    // to the note, the data association
+    select(element, 'Task_verifier', 'Task_payer', 'Note_delai', 'Group_ventes', 'Data_commande_1');
+    expect(element.copy()).toBe(8);
+
+    const report = await element.paste({ x: 560, y: 60 });
+    const copies = pasted(element);
+
+    const newId = (type) => copies.find((copy) => copy.businessObject.$type === type).id;
+
+    // attached elements give their host key; the association to the
+    // note belongs to the note, as in search()
+    expect([ ...report.placed ].sort()).toEqual([
+      'APP-BOUTIQUE',
+      'OBJ-COMMANDE',
+      newId('bpmn:UserTask'),
+      newId('bpmn:SequenceFlow'),
+      newId('bpmn:DataOutputAssociation')
+    ].sort());
+    expect(copies.some((copy) => copy.businessObject.$type === 'bpmn:Association')).toBe(true);
+    expect(report.notes).toBe(1);
+    expect(report.frames).toBe(1);
+  });
+
+  it('une copie est un instantané, et survit au chargement d\'un autre processus', async () => {
+    const element = await loaded();
+
+    select(element, 'Task_review');
+    element.copy();
+
+    diagramOf(element).get('modeling').updateProperties(shape(element, 'Task_review'), { name: 'Contrôler' });
+
+    await element.loadXml(rechercheXml);
+    expect(element.canPaste()).toBe(true);
+
+    const report = await element.paste({ x: 820, y: 60 });
+    const [ copy ] = pasted(element);
+
+    expect(report.placed).toEqual([ copy.id ]);
+    expect(copy.businessObject.name).toBe('Vérifier la commande');
+    expect(copy.parent.id).toBe('Participant_vente');
+  });
+
+  it('refus : rien n\'est posé, le compte rendu dit pourquoi', async () => {
+    const element = await loaded(rechercheXml);
+    const before = drawnElements(element).length;
+    const changed = vi.fn();
+
+    element.addEventListener('changed', changed);
+
+    select(element, 'Task_verifier');
+    element.copy();
+
+    const report = await element.paste({ x: 560, y: 370 });
+
+    expect(report).toEqual({ placed: [], notes: 0, frames: 0, refusal: expect.stringContaining('Impossible de coller ici') });
+    expect(drawnElements(element)).toHaveLength(before);
+    expect(changed).not.toHaveBeenCalled();
+    expect(banner(element)).not.toBeNull();
+  });
+
+  it('rien de copié, lecture seule, élément hors de la page : null, 0 et false', async () => {
+    const element = await loaded();
+
+    expect(await element.paste()).toBeNull();
+    expect(await element.paste({ x: 10, y: 10 })).toBeNull();
+
+    const readOnly = await loaded(orderProcessXml, { 'read-only': '' });
+
+    readOnly.editor.getDiagram().get('selection').select(
+      readOnly.editor.getDiagram().get('elementRegistry').get('Task_review'));
+
+    expect(readOnly.copy()).toBe(0);
+    expect(readOnly.canPaste()).toBe(false);
+    expect(await readOnly.paste()).toBeNull();
+
+    const detached = document.createElement('urban-bpmn');
+
+    expect(detached.copy()).toBe(0);
+    expect(detached.canPaste()).toBe(false);
+    expect(await detached.paste()).toBeNull();
+  });
+
+  it('une position qui n\'est pas un point { x, y } est refusée', async () => {
+    const element = await loaded();
+
+    select(element, 'Task_review');
+    element.copy();
+
+    for (const position of [ null, 'ici', { x: 10 }, { x: Number.NaN, y: 0 }, { x: 0, y: Infinity } ]) {
+      await expect(element.paste(position)).rejects.toThrow(TypeError);
+      await expect(element.editor.paste(position)).rejects.toThrow(TypeError);
+    }
   });
 });

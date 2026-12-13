@@ -23,7 +23,7 @@ import urbanModdle from '../moddle/urban.json';
 import AtelierPaletteModule from '../palette/AtelierPaletteModule.ts';
 
 import ShadowHoverFixModule from './ShadowHoverFixModule.ts';
-import { pasteAt } from './clipboard.ts';
+import { copiedCount, pasteAt, pasteReport, treeCount } from './clipboard.ts';
 
 import { PropertyPanel } from '../properties/PropertyPanel.ts';
 
@@ -52,8 +52,10 @@ import type {
   ObjectKey,
   ObjectMatch,
   PaletteChoice,
+  PasteReport,
   ReferencedObject,
-  SaveResult
+  SaveResult,
+  SelectionElement
 } from '../contract/types.ts';
 
 import {
@@ -197,7 +199,9 @@ export class UrbanBpmnEditor {
 
       if (editorActions && editorActions.isRegistered('paste')) {
         editorActions.unregister('paste');
-        editorActions.register('paste', () => this._pasteHere());
+        editorActions.register('paste', () => {
+          void this.paste();
+        });
       }
 
       // the pointer over the drawing (not over the palette)
@@ -242,14 +246,19 @@ export class UrbanBpmnEditor {
         return;
       }
 
-      const selected = event.newSelection && event.newSelection[0];
+      const selection: any[] = event.newSelection || [];
 
-      this._panel?.setElement(selected || null);
+      this._panel?.setElement(selection[0] || null);
+      this._emitSelection(selection);
+    });
 
-      if (selected) {
-        this._emitSelection(selected);
-      } else {
-        this._emitSelectionCleared();
+    // Ctrl + C, Ctrl + X and copy() — not Ctrl + D, which duplicates
+    // without the clipboard
+    eventBus.on('copyPaste.elementsCopied', (event: any) => {
+      const count = event.hints && event.hints.clip === false ? 0 : treeCount(event.tree);
+
+      if (count) {
+        this._emit('copy', { count });
       }
     });
 
@@ -499,6 +508,103 @@ export class UrbanBpmnEditor {
     }
 
     return true;
+  }
+
+  /**
+   * Keeps the selection of the displayed view for a paste, like
+   * Ctrl + C: the selected elements, relations, notes and frames, with
+   * what is drawn inside them, and the relations between copied
+   * elements. A snapshot: later changes to the originals do not reach
+   * it. The clipboard belongs to this editor (not the system's) and
+   * survives loading another process.
+   *
+   * Returns how many objects were copied and emits `copy`; 0, without
+   * event, when nothing is selected (the previous copy stays), in
+   * read-only mode or without process.
+   */
+  copy(): number {
+    const copyPaste = this._viewer.get('copyPaste', false);
+
+    if (!copyPaste || !this._viewer.getDefinitions()) {
+      return 0;
+    }
+
+    const selected = this._viewer.get('selection').get();
+
+    if (!selected.length) {
+      return 0;
+    }
+
+    return treeCount(copyPaste.copy(selected));
+  }
+
+  /**
+   * Whether `paste()` would paste: something is copied, a process is
+   * loaded, and the editor is not read-only.
+   */
+  canPaste(): boolean {
+    return !this._readOnly && !!this._viewer.getDefinitions() && copiedCount(this._viewer) > 0;
+  }
+
+  /**
+   * Pastes what is copied into the displayed view, as NEW BPMN
+   * elements, in ONE command (one undo, one `changed` event), like
+   * Ctrl + V; the pasted elements become the selection. An attached
+   * element stays attached: its host object is placed once more.
+   *
+   * `position`: where the top-left corner of the group goes, in
+   * diagram coordinates. Without it, the group is centred under the
+   * pointer when the pointer is over the drawing, otherwise in the
+   * middle of the visible part. It goes into the deepest shape there
+   * that may receive it under the BPMN rules (a lane, a pool, an
+   * expanded sub-process…), else into one of its parents, else into
+   * the view itself; links come along only between copied elements.
+   *
+   * Resolves to the report, also emitted as `paste`. When nothing can
+   * receive the group (outside any pool of a collaboration), nothing
+   * changes: the report says why in `refusal`, also shown in a banner.
+   * Resolves to null, doing nothing, when nothing is copied, in
+   * read-only mode, without process, or while a drop is under way.
+   */
+  async paste(position?: Point): Promise<PasteReport | null> {
+    if (position !== undefined && (!position || typeof position !== 'object' ||
+        !Number.isFinite(position.x) || !Number.isFinite(position.y))) {
+      throw new TypeError('paste : la position doit être { x, y }, en coordonnées du dessin');
+    }
+
+    if (!this.canPaste() || this._placing) {
+      return null;
+    }
+
+    const outcome = position
+      ? pasteAt(this._viewer, position, { corner: true })
+      : pasteAt(this._viewer, this._pointer
+        ? this._clientPosition(this._pointer.x, this._pointer.y)
+        : this._viewportCenter());
+
+    if (!outcome) {
+      return null;
+    }
+
+    let report: PasteReport;
+
+    if ('refused' in outcome) {
+      report = {
+        placed: [],
+        notes: 0,
+        frames: 0,
+        refusal: 'Impossible de coller ici : aucune forme ne peut recevoir ces éléments '
+          + 'à cet endroit (placez-les dans une piscine, par exemple).'
+      };
+
+      this._showAvertissement('', { message: report.refusal! });
+    } else {
+      report = pasteReport(outcome.pasted);
+    }
+
+    this._emit('paste', report);
+
+    return report;
   }
 
   /** The current process as standard BPMN 2.0 XML, diagram included. */
@@ -1183,26 +1289,6 @@ export class UrbanBpmnEditor {
     };
   }
 
-  /**
-   * Ctrl + V: pastes the copied elements under the pointer, or in the
-   * middle of the visible area when the pointer is not over the drawing.
-   * Where nothing can receive them, a banner says so and nothing changes.
-   */
-  private _pasteHere(): void {
-    const point = this._pointer
-      ? this._clientPosition(this._pointer.x, this._pointer.y)
-      : this._viewportCenter();
-
-    const outcome = pasteAt(this._viewer, point);
-
-    if (outcome && 'refused' in outcome) {
-      this._showAvertissement('', {
-        message: 'Impossible de coller ici : placez le pointeur sur une zone '
-          + 'qui peut recevoir ces éléments (une piscine, par exemple).'
-      });
-    }
-  }
-
   private _showAvertissement(cle: string, avertissement: Avertissement): void {
     this._banner?.remove();
 
@@ -1277,19 +1363,37 @@ export class UrbanBpmnEditor {
     this._banner = banner;
   }
 
-  private _emitSelection(element: any): void {
-    const bo = element.businessObject;
-    const ref = bo && referenceOf(bo);
+  /** The `selection` event: the first selected element, and all of them. */
+  private _emitSelection(selection: any[]): void {
+    const elements: SelectionElement[] = [];
+    const seen = new Set<any>();
+
+    for (const selected of selection) {
+
+      // a label stands for its element
+      const element = selected.labelTarget || selected;
+      const bo = element.businessObject;
+
+      if (!bo || seen.has(element)) {
+        continue;
+      }
+
+      seen.add(element);
+
+      const ref = referenceOf(bo);
+
+      elements.push({ cle: ref ? ref.cle : undefined, elementId: element.id, type: bo.$type });
+    }
+
+    const [ first ] = elements;
 
     this._emit('selection', {
-      cle: ref ? ref.cle : undefined,
-      elementId: element.id,
-      type: bo ? bo.$type : null
+      cle: first ? first.cle : undefined,
+      elementId: first ? first.elementId : undefined,
+      type: first ? first.type : null,
+      elements,
+      count: elements.length
     });
-  }
-
-  private _emitSelectionCleared(): void {
-    this._emit('selection', { cle: undefined, elementId: undefined, type: null });
   }
 
   private _emit(event: string, payload: unknown): void {
