@@ -257,7 +257,9 @@ describe('contrat du composant', () => {
     expect(selection).toHaveBeenCalledWith({
       cle: 'APP-BOUTIQUE',
       elementId: 'Task_boutique',
-      type: 'bpmn:Task'
+      type: 'bpmn:Task',
+      elements: [ { cle: 'APP-BOUTIQUE', elementId: 'Task_boutique', type: 'bpmn:Task' } ],
+      count: 1
     });
 
     diagram.get('selection').select(null);
@@ -265,7 +267,9 @@ describe('contrat du composant', () => {
     expect(selection).toHaveBeenLastCalledWith({
       cle: undefined,
       elementId: undefined,
-      type: null
+      type: null,
+      elements: [],
+      count: 0
     });
   });
 

@@ -10,9 +10,12 @@
  *
  * The API names (options, methods, events, delegates) are shared with
  * urban-archimate: `container` / `delegates` / `readOnly`, `load` /
- * `save`, `on` / `off`, the `changed` / `selection` / `import.done`
- * events, the `toolbox` / `drop` / `search` delegates, the `search` /
- * `select` methods, the `cle` / `libelle` / `icone` / `nom` field names.
+ * `save`, `on` / `off`, the `changed` / `selection` / `import.done` /
+ * `copy` / `paste` events, the `toolbox` / `drop` / `search` delegates,
+ * the `search` / `select` / `copy` / `paste` / `canPaste` methods, the
+ * `cle` / `libelle` / `icone` / `nom` field names. Shared names, not
+ * shared behaviour: a BPMN paste creates new BPMN elements, and the
+ * clipboard belongs to each editor.
  */
 
 // ---------------------------------------------------------------------------
@@ -101,7 +104,8 @@ export interface EditorOptions {
 
   /**
    * Read-only mode: the diagram can be explored (zoom, pan,
-   * selection) but not modified, and no modification event is emitted.
+   * selection, Shift + click, lasso) but not modified — no copy or
+   * paste — and no modification event is emitted.
    */
   readOnly?: boolean;
 
@@ -358,17 +362,79 @@ export interface ChangedEvent {
   scope: string;
 }
 
-/** Emitted when an element is selected (or the selection is cleared). */
-export interface SelectionEvent {
+/** One selected element, as the `selection` event lists it. */
+export interface SelectionElement {
 
   /** Key of the attached host object, if the element carries one. */
   cle?: ObjectKey;
 
-  /** Id of the selected BPMN element; `undefined` when cleared. */
+  /** Id of the BPMN element (a selected label counts as its element). */
+  elementId: string;
+
+  /** BPMN type (e.g. `bpmn:UserTask`). */
+  type: string;
+}
+
+/**
+ * Emitted when the selection changes (or is cleared): the first
+ * selected element — the one the property panel shows —, and the
+ * whole selection (Shift + click, lasso, paste).
+ */
+export interface SelectionEvent {
+
+  /** Key of the host object the FIRST selected element is attached to. */
+  cle?: ObjectKey;
+
+  /** Id of the FIRST selected BPMN element; `undefined` when cleared. */
   elementId?: string;
 
-  /** BPMN type (e.g. `bpmn:UserTask`); `null` when cleared. */
+  /** BPMN type of the FIRST selected element; `null` when cleared. */
   type?: string | null;
+
+  /**
+   * Every selected element, in selection order; a selected label
+   * counts as its element, once.
+   */
+  elements: SelectionElement[];
+
+  /** How many elements are selected (`elements.length`). */
+  count: number;
+}
+
+/** Emitted when a copy keeps the selection for a paste. */
+export interface CopyEvent {
+
+  /**
+   * How many objects were copied: elements, relations, notes and
+   * frames, with what is drawn inside them (not their labels).
+   */
+  count: number;
+}
+
+/**
+ * What a paste did: returned by `paste()` and carried by the `paste`
+ * event. A paste creates NEW BPMN elements; an element attached to a
+ * host object stays attached to it, so that object is placed once more.
+ */
+export interface PasteReport {
+
+  /**
+   * Keys of the elements and relations pasted, in pasting order, each
+   * once — as `search()` gives them: the key of the host object for an
+   * attached element, otherwise the id of the new BPMN element.
+   */
+  placed: ObjectKey[];
+
+  /** How many notes (text annotations) and frames (groups) were pasted. */
+  notes: number;
+  frames: number;
+
+  /**
+   * Set when nothing was pasted because no shape under the paste
+   * position can receive the copied elements (outside any pool of a
+   * collaboration, for instance): the message the component shows.
+   */
+  refusal?: string;
 }
 
 /** Emitted once per import, with the bpmn-js warnings. */
@@ -384,4 +450,4 @@ export interface ImportDoneEvent {
 }
 
 /** Event names used by the component. */
-export type EventName = 'changed' | 'selection' | 'import.done';
+export type EventName = 'changed' | 'selection' | 'import.done' | 'copy' | 'paste';

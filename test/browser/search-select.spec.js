@@ -445,7 +445,13 @@ describe('select()', () => {
     expect(await element.select('Task_verifier')).toBe(true);
     expect(selectedIds(element)).toEqual([ 'Task_verifier' ]);
     expect(selection).toHaveBeenCalledTimes(1);
-    expect(selection).toHaveBeenCalledWith({ cle: undefined, elementId: 'Task_verifier', type: 'bpmn:UserTask' });
+    expect(selection).toHaveBeenCalledWith({
+      cle: undefined,
+      elementId: 'Task_verifier',
+      type: 'bpmn:UserTask',
+      elements: [ { cle: undefined, elementId: 'Task_verifier', type: 'bpmn:UserTask' } ],
+      count: 1
+    });
   });
 
   it('une clé de l\'hôte sélectionne toutes les places de l\'objet dans la vue affichée', async () => {
@@ -457,7 +463,15 @@ describe('select()', () => {
     expect(await element.select('OBJ-COMMANDE')).toBe(true);
     expect(selectedIds(element)).toEqual([ 'Data_commande_1', 'Data_commande_2' ]);
     expect(selection).toHaveBeenCalledTimes(1);
-    expect(selection).toHaveBeenCalledWith(expect.objectContaining({ cle: 'OBJ-COMMANDE' }));
+    expect(selection).toHaveBeenCalledWith(expect.objectContaining({
+      cle: 'OBJ-COMMANDE',
+      elementId: 'Data_commande_1',
+      count: 2,
+      elements: [
+        { cle: 'OBJ-COMMANDE', elementId: 'Data_commande_1', type: 'bpmn:DataObjectReference' },
+        { cle: 'OBJ-COMMANDE', elementId: 'Data_commande_2', type: 'bpmn:DataObjectReference' }
+      ]
+    }));
   });
 
   it('une clé rendue par search() se sélectionne', async () => {

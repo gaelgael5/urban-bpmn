@@ -224,14 +224,14 @@ export function delegatedMatches(
 }
 
 /** Key of a drawn element: its host key, otherwise its id. */
-function keyOf(element: any): ObjectKey {
+export function keyOf(element: any): ObjectKey {
   const reference = referenceOf(element.businessObject);
 
   return reference ? reference.cle : element.id;
 }
 
 /** A note or a frame that carries no host key. */
-function isBareNote(element: any): boolean {
+export function isBareNote(element: any): boolean {
   const bo = element.businessObject;
 
   return (bo.$type === 'bpmn:TextAnnotation' || bo.$type === 'bpmn:Group') &&

@@ -10,9 +10,10 @@
  *   `--ub-fond`, `--ub-bordure`, `--ub-accent`;
  * - same contract as the `UrbanBpmnEditor` facade: `delegates`,
  *   `loadXml`, `save`, `exportSvg`, `attach` / `detach`, `drop`,
- *   `fit`, `search` / `select` (and the `search` delegate), and
- *   the `changed` / `selection` / `import-done` events (CustomEvent,
- *   payload in `detail`);
+ *   `fit`, `search` / `select` (and the `search` delegate),
+ *   `copy` / `paste` / `canPaste`, and the `changed` / `selection` /
+ *   `import-done` / `copy` / `paste` events (CustomEvent, payload in
+ *   `detail`);
  * - the urban-* export standard: `getExportCapabilities()` and
  *   `exportDiagram()`, independent of the display.
  */
@@ -28,6 +29,7 @@ import type {
   ObjectKey,
   ObjectMatch,
   PaletteChoice,
+  PasteReport,
   ReferencedObject,
   SaveResult
 } from '../contract/types.ts';
@@ -361,6 +363,36 @@ export class UrbanBpmnElement extends HTMLElement {
     return this._editor && this._inEditor ? this._editor.select(cle) : false;
   }
 
+  /**
+   * Keeps the selection for a paste, like Ctrl + C (see
+   * `UrbanBpmnEditor.copy`). Returns how many objects were copied and
+   * emits `copy`; 0, without event, when nothing is selected, in
+   * read-only mode or when no process is shown.
+   */
+  copy(): number {
+    return this._editor && this._inEditor ? this._editor.copy() : 0;
+  }
+
+  /**
+   * Pastes what is copied into the displayed view, like Ctrl + V (see
+   * `UrbanBpmnEditor.paste`): `position` is where the top-left corner
+   * of the group goes, in diagram coordinates. Resolves to the report,
+   * also emitted as `paste`; to null when nothing would be pasted.
+   */
+  async paste(position?: { x: number, y: number }): Promise<PasteReport | null> {
+    if (position !== undefined && (!position || typeof position !== 'object' ||
+        !Number.isFinite(position.x) || !Number.isFinite(position.y))) {
+      throw new TypeError('paste : la position doit être { x, y }, en coordonnées du dessin');
+    }
+
+    return this._editor && this._inEditor ? this._editor.paste(position) : null;
+  }
+
+  /** Whether `paste()` would paste (to grey out a host button). */
+  canPaste(): boolean {
+    return !!this._editor && this._inEditor && this._editor.canPaste();
+  }
+
   /** Drops a host tool (see the drop delegate). */
   async drop(cle: string, position?: { x: number, y: number }): Promise<void> {
     return this._requireEditor().drop(cle, position);
@@ -407,6 +439,8 @@ export class UrbanBpmnElement extends HTMLElement {
 
     this._editor.on('changed', (detail) => this._dispatch('changed', detail));
     this._editor.on('selection', (detail) => this._dispatch('selection', detail));
+    this._editor.on('copy', (detail) => this._dispatch('copy', detail));
+    this._editor.on('paste', (detail) => this._dispatch('paste', detail));
     this._editor.on('import.done', (detail) => {
       if (!this._quiet) {
         this._dispatch('import-done', detail);
