@@ -42,9 +42,9 @@ function selectedIds(element) {
 /** Every object placed in recherche.bpmn, in alphabetical order of the label. */
 const ALL = [
   { cle: 'Sub_archiver', libelle: 'Archiver' },
-  { cle: 'APP-PAIEMENT', libelle: 'Banque' },
-  { cle: 'APP-GED', libelle: 'Classer le dossier' },
-  { cle: 'OBJ-COMMANDE', libelle: 'Commande' },
+  { cle: 'application/APP-PAIEMENT', libelle: 'Banque' },
+  { cle: 'application/APP-GED', libelle: 'Classer le dossier' },
+  { cle: 'donnee/OBJ-COMMANDE', libelle: 'Commande' },
   { cle: 'Start_recue', libelle: 'Commande reçue' },
   { cle: 'Data_ecrit', libelle: 'Data_ecrit' },
   { cle: 'Message_paiement', libelle: 'Demande de paiement' },
@@ -52,17 +52,17 @@ const ALL = [
   { cle: 'Flow_1', libelle: 'Flow_1' },
   { cle: 'Flow_3', libelle: 'Flow_3' },
   { cle: 'Flow_4', libelle: 'Flow_4' },
-  { cle: 'APP-BOUTIQUE', libelle: 'Payer la commande' },
+  { cle: 'application/APP-BOUTIQUE', libelle: 'Payer la commande' },
   { cle: 'Flow_2', libelle: 'valide' },
-  { cle: 'PROC-VENTE', libelle: 'Vente en ligne' },
+  { cle: 'processus/PROC-VENTE', libelle: 'Vente en ligne' },
   { cle: 'Task_verifier', libelle: 'Vérifier la commande' }
 ];
 
 /** What search('commande') returns without delegate. */
 const COMMANDE = [
-  { cle: 'OBJ-COMMANDE', libelle: 'Commande' },
+  { cle: 'donnee/OBJ-COMMANDE', libelle: 'Commande' },
   { cle: 'Start_recue', libelle: 'Commande reçue' },
-  { cle: 'APP-BOUTIQUE', libelle: 'Payer la commande' },
+  { cle: 'application/APP-BOUTIQUE', libelle: 'Payer la commande' },
   { cle: 'Task_verifier', libelle: 'Vérifier la commande' }
 ];
 
@@ -85,7 +85,7 @@ describe('search() sans délégué', () => {
     const element = await loaded();
 
     // APP-BOUTIQUE is placed on the main diagram and in the sub-process
-    expect(await element.search('payer')).toEqual([ { cle: 'APP-BOUTIQUE', libelle: 'Payer la commande' } ]);
+    expect(await element.search('payer')).toEqual([ { cle: 'application/APP-BOUTIQUE', libelle: 'Payer la commande' } ]);
     expect(await element.search('commande reçue')).toEqual([ { cle: 'Start_recue', libelle: 'Commande reçue' } ]);
   });
 
@@ -233,7 +233,7 @@ describe('délégué search', () => {
 
     const objet = (cle) => search.mock.calls[0][1].find((c) => c.cle === cle).objet;
 
-    expect(objet('APP-BOUTIQUE')).toEqual({ cle: 'APP-BOUTIQUE', type: 'application', nom: 'Payer la commande' });
+    expect(objet('application/APP-BOUTIQUE')).toEqual({ cle: 'application/APP-BOUTIQUE', type: 'application', nom: 'Payer la commande' });
     expect(objet('Start_recue')).toEqual({ cle: 'Start_recue', type: 'bpmn:StartEvent', nom: 'Commande passée' });
     expect(objet('End_fin')).toEqual({ cle: 'End_fin', type: 'bpmn:EndEvent' });
     expect(objet('Task_verifier')).toEqual({
@@ -248,10 +248,10 @@ describe('délégué search', () => {
       cle: 'Message_paiement',
       type: 'bpmn:MessageFlow',
       nom: 'Demande de paiement',
-      source: 'APP-BOUTIQUE',
-      cible: 'APP-PAIEMENT'
+      source: 'application/APP-BOUTIQUE',
+      cible: 'application/APP-PAIEMENT'
     });
-    expect(objet('Data_ecrit')).toMatchObject({ source: 'APP-BOUTIQUE', cible: 'OBJ-COMMANDE' });
+    expect(objet('Data_ecrit')).toMatchObject({ source: 'application/APP-BOUTIQUE', cible: 'donnee/OBJ-COMMANDE' });
     expect(objet(drawn.id)).toEqual({
       cle: drawn.id,
       type: 'bpmn:SequenceFlow',
@@ -265,7 +265,7 @@ describe('délégué search', () => {
       delegates: {
         search(texte, candidats) {
           const parCle = new Map(candidats.map((c) => [ c.cle, c.objet ]));
-          const banque = (cle) => parCle.get(cle)?.type === 'application' && cle === 'APP-PAIEMENT';
+          const banque = (cle) => parCle.get(cle)?.type === 'application' && cle === 'application/APP-PAIEMENT';
           const relieABanque = (cle) => candidats.some(({ objet: r }) =>
             r.source && r.cible &&
             ((r.source === cle && banque(r.cible)) || (r.cible === cle && banque(r.source))));
@@ -275,23 +275,23 @@ describe('délégué search', () => {
       }
     });
 
-    expect(await element.search('commande')).toEqual([ { cle: 'APP-BOUTIQUE', libelle: 'Payer la commande' } ]);
+    expect(await element.search('commande')).toEqual([ { cle: 'application/APP-BOUTIQUE', libelle: 'Payer la commande' } ]);
   });
 
   it('l\'ordre rendu par le délégué est respecté ; une réponse asynchrone est attendue', async () => {
     const element = await loaded(rechercheXml, {
-      delegates: { search: () => [ 'Task_verifier', 'OBJ-COMMANDE', 'Flow_2' ] }
+      delegates: { search: () => [ 'Task_verifier', 'donnee/OBJ-COMMANDE', 'Flow_2' ] }
     });
 
     const expected = [
       { cle: 'Task_verifier', libelle: 'Vérifier la commande' },
-      { cle: 'OBJ-COMMANDE', libelle: 'Commande' },
+      { cle: 'donnee/OBJ-COMMANDE', libelle: 'Commande' },
       { cle: 'Flow_2', libelle: 'valide' }
     ];
 
     expect(await element.search('zzz')).toEqual(expected);
 
-    element.delegates = { search: async () => [ 'Task_verifier', 'OBJ-COMMANDE', 'Flow_2' ] };
+    element.delegates = { search: async () => [ 'Task_verifier', 'donnee/OBJ-COMMANDE', 'Flow_2' ] };
 
     expect(await element.search('zzz')).toEqual(expected);
   });
@@ -301,13 +301,13 @@ describe('délégué search', () => {
       delegates: {
 
         // Note_delai: a note left out; Task_payer: id of an element attached to APP-BOUTIQUE
-        search: () => [ 'INCONNUE', 'Flow_2', 'Note_delai', 'Task_payer', 'OBJ-COMMANDE', 'Flow_2', 'OBJ-COMMANDE' ]
+        search: () => [ 'INCONNUE', 'Flow_2', 'Note_delai', 'Task_payer', 'donnee/OBJ-COMMANDE', 'Flow_2', 'donnee/OBJ-COMMANDE' ]
       }
     });
 
     expect(await element.search('')).toEqual([
       { cle: 'Flow_2', libelle: 'valide' },
-      { cle: 'OBJ-COMMANDE', libelle: 'Commande' }
+      { cle: 'donnee/OBJ-COMMANDE', libelle: 'Commande' }
     ]);
   });
 
@@ -385,7 +385,7 @@ describe('délégué search', () => {
   });
 
   it('aucun événement, rien ne change sur le diagramme ; select() ne passe pas par le délégué', async () => {
-    const search = vi.fn(() => [ 'Flow_2', 'APP-GED' ]);
+    const search = vi.fn(() => [ 'Flow_2', 'application/APP-GED' ]);
     const element = await loaded(rechercheXml, { delegates: { search } });
     const diagram = diagramOf(element);
 
@@ -399,7 +399,7 @@ describe('délégué search', () => {
     element.addEventListener('changed', events);
     element.addEventListener('selection', events);
 
-    expect((await element.search('commande')).map((m) => m.cle)).toEqual([ 'Flow_2', 'APP-GED' ]);
+    expect((await element.search('commande')).map((m) => m.cle)).toEqual([ 'Flow_2', 'application/APP-GED' ]);
 
     expect(events).not.toHaveBeenCalled();
     expect(selectedIds(element)).toEqual([ 'Task_verifier' ]);
@@ -409,7 +409,7 @@ describe('délégué search', () => {
 
     search.mockClear();
 
-    expect(await element.select('OBJ-COMMANDE')).toBe(true);
+    expect(await element.select('donnee/OBJ-COMMANDE')).toBe(true);
     expect(search).not.toHaveBeenCalled();
   });
 
@@ -429,7 +429,7 @@ describe('délégué search', () => {
 
     expect(await editor.search('commande')).toEqual([
       { cle: 'Sub_archiver', libelle: 'Archiver' },
-      { cle: 'APP-PAIEMENT', libelle: 'Banque' }
+      { cle: 'application/APP-PAIEMENT', libelle: 'Banque' }
     ]);
   });
 });
@@ -460,16 +460,16 @@ describe('select()', () => {
 
     element.addEventListener('selection', (event) => selection(event.detail));
 
-    expect(await element.select('OBJ-COMMANDE')).toBe(true);
+    expect(await element.select('donnee/OBJ-COMMANDE')).toBe(true);
     expect(selectedIds(element)).toEqual([ 'Data_commande_1', 'Data_commande_2' ]);
     expect(selection).toHaveBeenCalledTimes(1);
     expect(selection).toHaveBeenCalledWith(expect.objectContaining({
-      cle: 'OBJ-COMMANDE',
+      cle: 'donnee/OBJ-COMMANDE',
       elementId: 'Data_commande_1',
       count: 2,
       elements: [
-        { cle: 'OBJ-COMMANDE', elementId: 'Data_commande_1', type: 'bpmn:DataObjectReference' },
-        { cle: 'OBJ-COMMANDE', elementId: 'Data_commande_2', type: 'bpmn:DataObjectReference' }
+        { cle: 'donnee/OBJ-COMMANDE', elementId: 'Data_commande_1', type: 'bpmn:DataObjectReference' },
+        { cle: 'donnee/OBJ-COMMANDE', elementId: 'Data_commande_2', type: 'bpmn:DataObjectReference' }
       ]
     }));
   });
@@ -489,13 +489,13 @@ describe('select()', () => {
 
     element.addEventListener('selection', (event) => selection(event.detail));
 
-    expect(await element.select('APP-GED')).toBe(true);
+    expect(await element.select('application/APP-GED')).toBe(true);
     expect(canvas.getRootElement().id).toBe('Sub_archiver_plane');
     expect(selectedIds(element)).toEqual([ 'Task_classer' ]);
 
     // opening the view does not count as a selection
     expect(selection).toHaveBeenCalledTimes(1);
-    expect(selection).toHaveBeenCalledWith(expect.objectContaining({ cle: 'APP-GED', elementId: 'Task_classer' }));
+    expect(selection).toHaveBeenCalledWith(expect.objectContaining({ cle: 'application/APP-GED', elementId: 'Task_classer' }));
 
     expect(await element.select('Flow_1')).toBe(true);
     expect(canvas.getRootElement().id).toBe('Collaboration_vente');
@@ -506,13 +506,13 @@ describe('select()', () => {
     const element = await loaded();
     const canvas = diagramOf(element).get('canvas');
 
-    expect(await element.select('APP-BOUTIQUE')).toBe(true);
+    expect(await element.select('application/APP-BOUTIQUE')).toBe(true);
     expect(canvas.getRootElement().id).toBe('Collaboration_vente');
     expect(selectedIds(element)).toEqual([ 'Task_payer' ]);
 
-    await element.select('APP-GED');
+    await element.select('application/APP-GED');
 
-    expect(await element.select('APP-BOUTIQUE')).toBe(true);
+    expect(await element.select('application/APP-BOUTIQUE')).toBe(true);
     expect(canvas.getRootElement().id).toBe('Sub_archiver_plane');
     expect(selectedIds(element)).toEqual([ 'Task_tracer' ]);
   });
@@ -584,8 +584,8 @@ describe('select()', () => {
 
     element.addEventListener('changed', changed);
 
-    await element.select('OBJ-COMMANDE');
-    await element.select('APP-GED');
+    await element.select('donnee/OBJ-COMMANDE');
+    await element.select('application/APP-GED');
 
     expect(changed).not.toHaveBeenCalled();
     expect((await element.save()).xml).toBe(before);
@@ -598,7 +598,7 @@ describe('select()', () => {
     element.addEventListener('selection', (event) => selection(event.detail));
 
     expect(await element.search('vérifier')).toEqual([ { cle: 'Task_verifier', libelle: 'Vérifier la commande' } ]);
-    expect(await element.select('APP-GED')).toBe(true);
+    expect(await element.select('application/APP-GED')).toBe(true);
     expect(selectedIds(element)).toEqual([ 'Task_classer' ]);
     expect(selection).toHaveBeenCalledTimes(1);
     expect(diagramOf(element).get('modeling', false)).toBeFalsy();

@@ -255,10 +255,10 @@ describe('contrat du composant', () => {
 
     expect(selection).toHaveBeenCalledTimes(1);
     expect(selection).toHaveBeenCalledWith({
-      cle: 'APP-BOUTIQUE',
+      cle: 'application/APP-BOUTIQUE',
       elementId: 'Task_boutique',
       type: 'bpmn:Task',
-      elements: [ { cle: 'APP-BOUTIQUE', elementId: 'Task_boutique', type: 'bpmn:Task' } ],
+      elements: [ { cle: 'application/APP-BOUTIQUE', elementId: 'Task_boutique', type: 'bpmn:Task' } ],
       count: 1
     });
 

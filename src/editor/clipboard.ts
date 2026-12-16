@@ -20,7 +20,7 @@
 
 import { getBBox } from 'diagram-js/lib/util/Elements';
 
-import type { ObjectKey, PasteReport } from '../contract/types.ts';
+import type { ObjectId, PasteReport } from '../contract/types.ts';
 
 import { rootOf } from '../export/drawing.ts';
 
@@ -120,7 +120,7 @@ export function pasteAt(viewer: any, point: Point, { corner = false } = {}): Pas
  * otherwise the id of the new BPMN element —, notes and frames apart.
  */
 export function pasteReport(pasted: any[]): PasteReport {
-  const placed = new Set<ObjectKey>();
+  const placed = new Set<ObjectId>();
   const bare = new Set<any>();
 
   let notes = 0;

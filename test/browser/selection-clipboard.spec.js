@@ -309,7 +309,7 @@ describe('copier-coller', () => {
 
     // the same object is now placed twice
     const found = await element.search('payer');
-    expect(found).toEqual(expect.arrayContaining([ { cle: 'APP-BOUTIQUE', libelle: 'Payer la commande' } ]));
+    expect(found).toEqual(expect.arrayContaining([ { cle: 'application/APP-BOUTIQUE', libelle: 'Payer la commande' } ]));
   });
 
   it('dans une collaboration, une tâche se colle dans la piscine sous le pointeur', async () => {
@@ -596,8 +596,8 @@ describe('copy(), paste(position?), canPaste()', () => {
     // attached elements give their host key; the association to the
     // note belongs to the note, as in search()
     expect([ ...report.placed ].sort()).toEqual([
-      'APP-BOUTIQUE',
-      'OBJ-COMMANDE',
+      'application/APP-BOUTIQUE',
+      'donnee/OBJ-COMMANDE',
       newId('bpmn:UserTask'),
       newId('bpmn:SequenceFlow'),
       newId('bpmn:DataOutputAssociation')

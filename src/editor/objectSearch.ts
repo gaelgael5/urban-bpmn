@@ -8,22 +8,23 @@
  *
  * A view is a plane of bpmn-js: the main diagram, and the plane of
  * each collapsed sub-process (opened by drill-down). An object is an
- * element or a relation drawn in a view; its key is the key of the
- * host object it is attached to (`urban:reference`), otherwise the id
- * of the BPMN element. Notes (text annotations) and frames (groups)
- * without a host key are left out, with the links that lead to them.
+ * element or a relation drawn in a view; its key is the identifier
+ * `type/CLÉ` of the host object it is attached to (`urban:reference`),
+ * otherwise the id of the BPMN element. Notes (text annotations) and
+ * frames (groups) without a host key are left out, with the links that
+ * lead to them.
  *
  * Read-only: nothing here changes the process or the drawing.
  */
 
 import type {
   CartographyObject,
-  ObjectKey,
+  ObjectId,
   ObjectMatch,
   SearchCandidate
 } from '../contract/types.ts';
 
-import { referenceOf } from '../references/reference.ts';
+import { referenceId, referenceOf } from '../references/reference.ts';
 
 import { rootOf } from '../export/drawing.ts';
 
@@ -45,7 +46,7 @@ export interface PlacedObject extends ObjectMatch {
  * first (the main diagram, then the sub-process planes), then in
  * diagram order.
  */
-export function placedObjects(viewer: any): Map<ObjectKey, PlacedObject> {
+export function placedObjects(viewer: any): Map<ObjectId, PlacedObject> {
   const views: any[] = viewer.get('canvas').getRootElements();
   const viewOrder = new Map(views.map((view, index) => [ view, index ]));
 
@@ -66,14 +67,14 @@ export function placedObjects(viewer: any): Map<ObjectKey, PlacedObject> {
 
   const kept = drawn.filter((element) => !left.has(element));
 
-  // a host key wins over an element id that would read the same
-  const hostKeys = new Set<ObjectKey>();
+  // a host object wins over an element id that would read the same
+  const hostKeys = new Set<ObjectId>();
 
   for (const element of kept) {
     const reference = referenceOf(element.businessObject);
 
     if (reference) {
-      hostKeys.add(reference.cle);
+      hostKeys.add(referenceId(reference));
     }
   }
 
@@ -85,7 +86,7 @@ export function placedObjects(viewer: any): Map<ObjectKey, PlacedObject> {
     .sort((a, b) => rank(a.element) - rank(b.element) || a.index - b.index)
     .map(({ element }) => element);
 
-  const objects = new Map<ObjectKey, PlacedObject>();
+  const objects = new Map<ObjectId, PlacedObject>();
 
   for (const element of ordered) {
     const cle = keyOf(element);
@@ -166,7 +167,7 @@ export function searchObjects(
  * touching the component.
  */
 export function searchCandidates(
-    objects: Map<ObjectKey, PlacedObject>,
+    objects: Map<ObjectId, PlacedObject>,
     texte: string
 ): SearchCandidate[] {
 
@@ -177,7 +178,7 @@ export function searchCandidates(
     .filter((object) => !foundKeys.has(object.cle))
     .sort(byLabel);
 
-  const candidate = (cle: ObjectKey, trouve: boolean): SearchCandidate => {
+  const candidate = (cle: ObjectId, trouve: boolean): SearchCandidate => {
     const { libelle, objet } = objects.get(cle)!;
 
     return { cle, libelle, trouve, objet: { ...objet } };
@@ -198,7 +199,7 @@ export function searchCandidates(
  * delegate meant.
  */
 export function delegatedMatches(
-    objects: Map<ObjectKey, PlacedObject>,
+    objects: Map<ObjectId, PlacedObject>,
     answer: unknown
 ): ObjectMatch[] {
 
@@ -209,9 +210,9 @@ export function delegatedMatches(
   }
 
   const matches: ObjectMatch[] = [];
-  const seen = new Set<ObjectKey>();
+  const seen = new Set<ObjectId>();
 
-  for (const cle of answer as ObjectKey[]) {
+  for (const cle of answer as ObjectId[]) {
     const object = objects.get(cle);
 
     if (object && !seen.has(cle)) {
@@ -223,11 +224,14 @@ export function delegatedMatches(
   return matches;
 }
 
-/** Key of a drawn element: its host key, otherwise its id. */
-export function keyOf(element: any): ObjectKey {
+/**
+ * Identifier of a drawn element: `type/CLÉ` of its host object,
+ * otherwise its id.
+ */
+export function keyOf(element: any): ObjectId {
   const reference = referenceOf(element.businessObject);
 
-  return reference ? reference.cle : element.id;
+  return reference ? referenceId(reference) : element.id;
 }
 
 /** A note or a frame that carries no host key. */
@@ -253,7 +257,7 @@ function labelOf(bo: any): string {
 }
 
 /** Live data of a placed object, as the `search` delegate receives it. */
-function objectOf(element: any, cle: ObjectKey, libelle: string): CartographyObject {
+function objectOf(element: any, cle: ObjectId, libelle: string): CartographyObject {
   const bo = element.businessObject;
   const reference = referenceOf(bo);
   const documentation = bo.documentation && bo.documentation[0] && bo.documentation[0].text;

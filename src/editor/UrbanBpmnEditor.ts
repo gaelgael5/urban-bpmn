@@ -32,8 +32,12 @@ import { Toolbox, type ArmedTool } from '../toolbox/Toolbox.ts';
 import {
   applyReferenceNames,
   extensionWith,
+  referenceId,
   referenceOf,
-  setReferenceOn
+  sameObject,
+  setReferenceOn,
+  splitReferenceId,
+  type Reference
 } from '../references/reference.ts';
 
 import { exportDocument } from '../export/exportDocument.ts';
@@ -49,7 +53,7 @@ import type {
   EditorOptions,
   FitOptions,
   LoadOptions,
-  ObjectKey,
+  ObjectId,
   ObjectMatch,
   PaletteChoice,
   PasteReport,
@@ -103,7 +107,7 @@ export class UrbanBpmnEditor {
   private _readOnly: boolean;
   private _palette: PaletteChoice;
 
-  private _references = new Map<string, ReferencedObject>();
+  private _references: ReferencedObject[] = [];
   private _listeners = new Map<string, Set<Listener>>();
   private _importing = false;
   private _switchingView = false;
@@ -295,18 +299,18 @@ export class UrbanBpmnEditor {
   }
 
   /**
-   * The referenced host objects as currently known: the keys found in
-   * the process, with the names being displayed.
+   * The referenced host objects as currently known: the objects (type
+   * and key) found in the process, with the names being displayed.
    */
   get references(): ReferencedObject[] {
-    const seen = new Map<string, ReferencedObject>();
+    const seen = new Map<ObjectId, ReferencedObject>();
 
     for (const element of this._viewer.get('elementRegistry').getAll()) {
       const bo = element.businessObject;
       const ref = bo && referenceOf(bo);
 
-      if (ref && !seen.has(ref.cle)) {
-        seen.set(ref.cle, {
+      if (ref && !seen.has(referenceId(ref))) {
+        seen.set(referenceId(ref), {
           cle: ref.cle,
           nom: bo.name || '',
           type: ref.type
@@ -327,9 +331,7 @@ export class UrbanBpmnEditor {
       xml?: string | null,
       options: LoadOptions = {}
   ): Promise<{ warnings: unknown[]; layout: LayoutReport }> {
-    this._references = new Map(
-      (options.references || []).map((ref) => [ ref.cle, ref ])
-    );
+    this._references = [ ...(options.references || []) ];
 
     const effective = xml && xml.trim() ? xml : INITIAL_XML;
 
@@ -452,17 +454,20 @@ export class UrbanBpmnEditor {
   }
 
   /**
-   * Selects the object of the given key (as search() returns it):
-   * every place of it in the displayed view. When the displayed view
-   * does not place it, the first view that does is opened first. The
-   * selection is scrolled into sight when it is out of the screen, zoom
+   * Selects the object of the given identifier (as search() returns
+   * it: `type/CLÉ` for an attached element, see ObjectId): every place
+   * of it in the displayed view. When the displayed view does not
+   * place it, the first view that does is opened first. The selection
+   * is scrolled into sight when it is out of the screen, zoom
    * unchanged. Emits `selection`, like a click; the process and the
    * drawing do not change (works in read-only mode).
    *
-   * Resolves to false, changing nothing, when no process is loaded or
-   * no view places the object.
+   * A key alone (`CRM`) is accepted when it designates one placed host
+   * object only. Resolves to false, changing nothing, when no process
+   * is loaded or no view places the object — or a key alone designates
+   * several.
    */
-  async select(cle: ObjectKey): Promise<boolean> {
+  async select(cle: ObjectId): Promise<boolean> {
     if (typeof cle !== 'string') {
       throw new TypeError('select : la clé de l\'objet doit être une chaîne');
     }
@@ -471,7 +476,20 @@ export class UrbanBpmnEditor {
       return false;
     }
 
-    const placed = placedObjects(this._viewer).get(cle);
+    const objects = placedObjects(this._viewer);
+    let placed = objects.get(cle);
+
+    // a key alone (an older host): accepted when it designates one
+    // placed host object only
+    if (!placed) {
+      const sameKey = [ ...objects.values() ].filter((object) => {
+        const ref = referenceOf(object.places[0].businessObject);
+
+        return !!ref && ref.cle === cle;
+      });
+
+      placed = sameKey.length === 1 ? sameKey[0] : undefined;
+    }
 
     if (!placed) {
       return false;
@@ -648,7 +666,13 @@ export class UrbanBpmnEditor {
 
     const result = await drop(cle);
 
-    await this._place(cle, result, position || this._viewportCenter());
+    // a tool key `type/CLÉ` designates the host object: attached to
+    // the key CLÉ, with that type unless the host gives one
+    const identifier = splitReferenceId(cle);
+    const key = identifier ? identifier.cle : cle;
+    const type = result.type || (identifier ? identifier.type : undefined);
+
+    await this._place(key, { ...result, type }, position || this._viewportCenter());
 
     this._refreshIndicators();
 
@@ -683,7 +707,7 @@ export class UrbanBpmnEditor {
 
     if (bo.$type === 'bpmn:Collaboration' && current) {
       throw new Error(
-        `la collaboration est déjà rattachée à « ${ current.cle } » : ` +
+        `la collaboration est déjà rattachée à « ${ referenceId(current) } » : ` +
         'retirez d\'abord la référence'
       );
     }
@@ -691,7 +715,7 @@ export class UrbanBpmnEditor {
     const ref = await attach({
       elementId: element.id,
       type: bo.$type,
-      cle: current?.cle
+      cle: current ? referenceId(current) : undefined
     });
 
     if (!ref) {
@@ -773,7 +797,7 @@ export class UrbanBpmnEditor {
 
     const changed = applyReferenceNames(
       this._viewer.get('elementRegistry'),
-      [ ...this._references.values() ]
+      this._references
     );
 
     for (const element of changed) {
@@ -838,11 +862,12 @@ export class UrbanBpmnEditor {
 
     if (rootBo && rootBo.$type === 'bpmn:Collaboration') {
       const existing = referenceOf(rootBo);
+      const dropped = { cle, type: result.type };
 
-      if (existing && existing.cle !== cle) {
+      if (existing && !sameObject(existing, dropped)) {
         const ok = await this._confirm(
-          `La collaboration est déjà rattachée à « ${ existing.cle } ». ` +
-          `Remplacer par « ${ cle } » ?`
+          `La collaboration est déjà rattachée à « ${ referenceId(existing) } ». ` +
+          `Remplacer par « ${ referenceId(dropped) } » ?`
         );
 
         if (!ok) {
@@ -853,7 +878,7 @@ export class UrbanBpmnEditor {
 
     // members not placed yet, chosen by the person
     const candidats = (result.membres || []).filter(
-      (membre) => membre.genre !== 'collaboration' && !this._hasKey(membre.cle)
+      (membre) => membre.genre !== 'collaboration' && !this._isPlaced(membre)
     );
 
     let retenus: CollaborationMembre[] = [];
@@ -1007,12 +1032,13 @@ export class UrbanBpmnEditor {
     )[0] || null;
   }
 
-  private _hasKey(cle: string): boolean {
+  /** Whether an element is already attached to this host object. */
+  private _isPlaced(object: Reference): boolean {
     return this._viewer.get('elementRegistry').getAll().some((element: any) => {
       const bo = element.businessObject;
       const ref = bo && referenceOf(bo);
 
-      return !!ref && ref.cle === cle;
+      return !!ref && sameObject(ref, object);
     });
   }
 
@@ -1055,7 +1081,7 @@ export class UrbanBpmnEditor {
 
       const dot = document.createElement('div');
       dot.className = 'ub-indicateur-reference';
-      dot.title = ref.cle;
+      dot.title = referenceId(ref);
       dot.style.cssText = [
         'width: 8px',
         'height: 8px',
@@ -1206,7 +1232,7 @@ export class UrbanBpmnEditor {
         const box = document.createElement('input');
         box.type = 'checkbox';
         box.checked = true;
-        box.dataset.cle = membre.cle;
+        box.dataset.cle = referenceId(membre);
 
         const label = document.createElement('span');
         label.textContent = membre.nom;
@@ -1382,7 +1408,7 @@ export class UrbanBpmnEditor {
 
       const ref = referenceOf(bo);
 
-      elements.push({ cle: ref ? ref.cle : undefined, elementId: element.id, type: bo.$type });
+      elements.push({ cle: ref ? referenceId(ref) : undefined, elementId: element.id, type: bo.$type });
     }
 
     const [ first ] = elements;
