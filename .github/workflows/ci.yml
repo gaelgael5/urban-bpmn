@@ -32,6 +32,17 @@ jobs:
       - name: Test
         run: npm test
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Fetch PlantUML (pinned version, SHA-256 checked)
+        run: npm run plantuml:fetch
+
+      - name: Check the PlantUML exports with PlantUML
+        run: npm run test:plantuml
+
       - name: Build
         run: npm run build
 
