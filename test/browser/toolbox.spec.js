@@ -287,7 +287,7 @@ describe('boîte à outils fournie par l\'hôte', () => {
 
     const boxes = [ ...container.querySelectorAll('.ub-membre input') ];
 
-    expect(boxes.map((box) => box.dataset.cle)).toEqual([ 'ROL-VENDEUR' ]);
+    expect(boxes.map((box) => box.dataset.cle)).toEqual([ 'role/ROL-VENDEUR' ]);
     expect(boxes[0].checked).toBe(true);
 
     container.querySelector('.ub-membres-poser').click();

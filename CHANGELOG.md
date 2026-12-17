@@ -3,6 +3,46 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
+## 0.5.0 — non publié
+
+**Rupture** par rapport à 0.4.1 : un objet de l'hôte est désigné par son
+type **et** sa clé. Deux objets de même clé et de types différents
+(`application/CRM`, `acteur/CRM`) se confondaient : mêmes noms, un seul
+résultat de recherche, une sélection commune.
+
+- La **clé** d'un objet rattaché devient l'identifiant **`type/CLÉ`**
+  (`application/CRM`) partout où le composant désigne un objet : résultats
+  de `search()`, candidats du délégué `search` (`cle`, et `objet.cle`,
+  `objet.source`, `objet.cible`) et ce qu'il rend, `select()`, événement
+  `selection` (`cle` et `elements[].cle`), contexte du délégué `attach`
+  (`cle`), compte rendu de collage (`placed`). Les noms de champs ne
+  changent pas. Un élément non rattaché garde l'identifiant de l'élément
+  BPMN ; une référence sans type, la clé seule. Le type `ObjectId` et la
+  fonction `referenceId({ cle, type })` sont publiés.
+- Les champs qui décrivent une référence gardent la clé et le type à part :
+  `ReferencedObject` (`references`, retour de `attach`), membres d'une
+  collaboration, attributs XML `<urban:reference cle="…" type="…" />`.
+- `references` au chargement : un élément prend le nom de l'objet de même
+  type et de même clé. Quand la référence ou l'objet n'a pas de type, la
+  clé seule suffit, si elle ne désigne qu'un objet.
+- **Fichiers existants** : un XML dont les références ne portent que la
+  clé reste lisible. Si la clé désigne un seul des objets passés dans
+  `references`, la référence prend son nom et son type (écrit au prochain
+  `save()`) ; sinon rien n'est deviné, et l'identifiant reste la clé seule.
+  `select()` accepte aussi une clé seule quand un seul objet placé la
+  porte.
+- **Boîte à outils** : la clé d'un outil peut être l'identifiant
+  `type/CLÉ` ; l'élément posé est rattaché à la clé `CLÉ`, avec ce type
+  sauf si le délégué `drop` en rend un. Le délégué `drop` (et `action`)
+  reçoit la clé d'outil telle quelle. Les membres d'une collaboration
+  déjà posés sont reconnus par type et clé.
+- Migration côté hôte : utiliser les clés que `search()` et le délégué
+  `search` rendent (`candidats[].cle`) telles quelles ; un délégué `search`
+  qui compare ou rend des clés écrites en dur les écrit `type/CLÉ`. Pour
+  retrouver l'objet de l'hôte, découper l'identifiant au `/` (ni une clé
+  ni un identifiant d'élément n'en contiennent). Passer le `type` de chaque
+  objet dans `references`.
+
 ## 0.4.1 — 13 décembre 2026
 
 - **Copier-coller** au clavier : Ctrl + C copie la sélection, Ctrl + X la

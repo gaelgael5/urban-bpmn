@@ -38,8 +38,12 @@ The full contract lives in the published TypeScript types
 - an empty (or missing) XML loads a new process with a start event; any
   valid BPMN 2.0 XML is accepted, including exports from other tools;
 - `references` lists the host objects the process references
-  (`{ cle, nom, type }`): an element attached to a key displays — and
-  exports — the up-to-date `nom`, even when the XML carries an older one;
+  (`{ cle, nom, type }`): an element attached to an object — same type
+  and same key — displays and exports the up-to-date `nom`, even when the
+  XML carries an older one. When the reference or the object has no
+  type, the key alone matches, provided it designates one object only; a
+  reference without type (a file written before 0.5.0) then takes the
+  object's type;
 - `readOnly` allows exploring (zoom, pan, click) but no modification;
 - `palette` picks `'atelier'` (default) or `'complete'`.
 
@@ -60,7 +64,7 @@ delegate disables the interaction, except `search`):
 | Delegate | Called | Returns |
 |----------|--------|---------|
 | `toolbox(context)` | to fill the host toolbox | `ToolGroup[]` (`{ cle, libelle, icone }` tools) |
-| `drop(cle)` | once per tool drop, with the key | `{ nom, type, genre, membres?, avertissement? }` — `genre` is the BPMN element to create: `participant`, `couloir`, `objet-donnees`, `stockage-donnees` or `collaboration` (then `membres` lists the participants to propose); `avertissement` is shown with an optional action |
+| `drop(cle)` | once per tool drop, with the tool key | `{ nom, type, genre, membres?, avertissement? }` — `genre` is the BPMN element to create: `participant`, `couloir`, `objet-donnees`, `stockage-donnees` or `collaboration` (then `membres` lists the participants to propose); `avertissement` is shown with an optional action |
 | `action(cle, action)` | once when the person clicks a warning's action | — |
 | `attach(context)` | to attach an existing element to a host object | `ReferencedObject` or `null` |
 | `search(texte, candidats)` | once per `search(texte)`, with every placed object | the keys to keep, in the order wanted — see below; without it the component searches alone |
@@ -72,14 +76,17 @@ either gesture: **click** it (armed, highlighted) then click the canvas,
 or **drag** it straight onto the canvas — a ghost follows the pointer,
 releasing over the surface places the tool at that point (zoom and
 scroll accounted for), releasing elsewhere or pressing Escape cancels.
-Both call the `drop` delegate once with the key and create the
-element the host asked for, attached to the key: a `participant` is a
-black-box pool (it can be detailed later), a `couloir` lands in a
-participant (one is created when missing), a `collaboration` attaches the
-diagram's collaboration to the key (one per file; replacing asks for
-confirmation) and proposes the host's member list as checkboxes, skipping
-already-placed members. A host error places nothing and shows the
-message.
+Both call the `drop` delegate once with the tool key and create the
+element the host asked for, attached to the host object. A tool key may
+be the identifier `type/CLÉ` (e.g. `application/CRM`, recommended when two
+host objects share a key): the element is then attached to the key `CLÉ`
+with that type unless the delegate returns one. In the result, a
+`participant` is a black-box pool (it can be detailed later); a `couloir`
+lands in a participant (one is created when missing); a `collaboration`
+attaches the diagram's collaboration to the object (one per file;
+replacing asks for confirmation) and proposes the host's member list as
+checkboxes, skipping the members already placed (same type and key). A
+host error places nothing and shows the message.
 
 **Display.** `fit(options?)` centres the drawing in the visible surface
 and adjusts the zoom so that it is large enough to be read: the largest
@@ -95,10 +102,12 @@ shown). Display only: no `changed` event, selection and document untouched.
 `search(texte)` searches the objects placed in the **views** of the
 process — the main diagram and the plane of each collapsed sub-process:
 elements and relations (flows), but no notes (text annotations) or frames
-(groups) without a host key. The **key** of an object is the key of the
-host object its element is attached to, otherwise the id of the BPMN
-element; a host object attached to several elements is one object placed
-several times. An object is found when its **label** — the drawn name, or
+(groups) without a host key. The **key** of an object is the
+**identifier `type/CLÉ`** of the host object its element is attached to
+(e.g. `application/CRM` — the key alone when the reference has no type),
+otherwise the id of the BPMN element: `application/CRM` and `acteur/CRM`
+are two objects. A host object attached to several elements is one object
+placed several times. An object is found when its **label** — the drawn name, or
 the key of an object without name — contains the text, case and accents
 ignored. `search` always returns a promise of `ObjectMatch[]`
 (`{ cle, libelle }`): labels that start with the text first, then the
@@ -108,7 +117,9 @@ shown (no process loaded, element never put in the page) gives `[]`; a text
 that is not a string rejects with a `TypeError`. Read-only: nothing changes,
 no event.
 
-`select(cle)` selects every place of the object in the displayed view;
+`select(cle)` takes a key as `search` returns it — a host key alone is
+also accepted when exactly one placed host object carries it — and
+selects every place of the object in the displayed view;
 when that view does not place it, the first view that does is opened
 first. The selection is scrolled into sight without changing the zoom, and
 `selection` is emitted once, like a click. It resolves to `false`, changing
@@ -129,7 +140,8 @@ which the component does not know:
   `type` (host type slug of the attached object, otherwise the BPMN type,
   e.g. `bpmn:UserTask`), `nom`, `documentation`, and for a relation the keys
   of its ends, `source` and `cible`. urban-bpmn does not hold the properties
-  of host objects (`proprietes` stays absent): the host finds them by key;
+  of host objects (`proprietes` stays absent): the host finds them by
+  type and key, from the identifier;
 - it returns the keys to keep, in the order wanted: `search` returns their
   `{ cle, libelle }` in that order. A key that names no placed object is
   ignored; a repeated key counts once, at its first place;
@@ -176,7 +188,9 @@ bpmn-moddle message; import warnings are returned and emitted to the host.
 `<urban:reference cle="…" type="…" />` element under the namespace
 `https://github.com/gaelgael5/urban-bpmn/schema/1.0` (prefix `urban`) —
 `cle` is the functional key, `type` the host type slug, one reference at
-most per element. Concerned elements: the collaboration, participants,
+most per element. A host object is designated by its type **and** its
+key: two objects of different types may share a key. A file whose
+references carry only the key stays readable (see `references` above). Concerned elements: the collaboration, participants,
 lanes, data objects, data stores, tasks, and the process (the key of the
 object the process details). A BPMN tool that does not know the extension
 ignores it without breaking the file; everything else is plain BPMN 2.0.
@@ -227,7 +241,7 @@ another process).
 
   ```ts
   interface PasteReport {
-    placed: ObjectKey[];   // keys of the pasted elements and relations, as search() gives them
+    placed: ObjectId[];    // keys of the pasted elements and relations, as search() gives them
     notes: number;         // text annotations pasted
     frames: number;        // groups pasted
     refusal?: string;      // why nothing was pasted

@@ -32,19 +32,41 @@ export type ObjectKey = string;
 export const OBJECT_KEY_PATTERN = /^[A-Z0-9][A-Z0-9-]*$/;
 
 /**
+ * Identifier of an object of the process, wherever the component
+ * designates one (`search`, `select`, the `selection` and `paste`
+ * events, the `search` and `attach` delegates):
+ *
+ * - `type/CLÉ` for an element attached to a host object — its host type
+ *   slug and its key, e.g. `application/CRM`: two host objects of the
+ *   same key and different types (`application/CRM`, `acteur/CRM`)
+ *   stay two objects;
+ * - the key alone when the reference carries no type (an older file
+ *   that the `references` passed at load could not complete);
+ * - otherwise the id of the BPMN element (`Task_1`).
+ *
+ * Neither a key nor an element id contains a `/`: a `/` always
+ * separates the type from the key.
+ */
+export type ObjectId = string;
+
+/**
  * A host object referenced by the process: what the host passes at
  * load so the component displays up-to-date names, and what the
- * `attach` delegate returns.
+ * `attach` delegate returns. It is designated by its type and its key
+ * together (identifier `type/CLÉ`, see {@link ObjectId}).
  */
 export interface ReferencedObject {
 
-  /** Functional key, unique in the host space. */
+  /** Functional key, unique in the host space for its type. */
   cle: ObjectKey;
 
   /** Up-to-date display name. */
   nom: string;
 
-  /** Host space type slug. */
+  /**
+   * Host space type slug. Without it, the object is designated by its
+   * key alone — which confuses objects of the same key.
+   */
   type?: string;
 }
 
@@ -56,8 +78,8 @@ export interface ReferencedObject {
  */
 export interface CartographyObject {
 
-  /** Key of the object, as `search()` returns it (see {@link ObjectMatch}). */
-  cle: ObjectKey;
+  /** Identifier of the object, as `search()` returns it (see {@link ObjectId}). */
+  cle: ObjectId;
 
   /**
    * Host space type slug of the attached host object; the BPMN type
@@ -72,11 +94,11 @@ export interface CartographyObject {
   /** Documentation of the element (`bpmn:documentation`), when not empty. */
   documentation?: string;
 
-  /** Key of the source object (relations only). */
-  source?: ObjectKey;
+  /** Identifier of the source object (relations only). */
+  source?: ObjectId;
 
-  /** Key of the target object (relations only). */
-  cible?: ObjectKey;
+  /** Identifier of the target object (relations only). */
+  cible?: ObjectId;
 
   /**
    * Added properties of the host object. urban-bpmn does not hold
@@ -139,12 +161,12 @@ export interface FitOptions {
 export interface ObjectMatch {
 
   /**
-   * Key of the object: the key of the host object the element is
-   * attached to (`urban:reference`), otherwise the id of the BPMN
-   * element. A host object attached to several elements is one object
-   * placed several times.
+   * Identifier of the object (see {@link ObjectId}): `type/CLÉ` of the
+   * host object the element is attached to (`urban:reference`),
+   * otherwise the id of the BPMN element. A host object attached to
+   * several elements is one object placed several times.
    */
-  cle: ObjectKey;
+  cle: ObjectId;
 
   /**
    * Label of the object: its name as the diagram draws it, or its key
@@ -158,8 +180,12 @@ export interface LoadOptions {
 
   /**
    * Host objects referenced by the process (key, up-to-date name,
-   * type). An element attached to one of these keys displays — and
-   * exports — this name, even when the XML carries an older one.
+   * type). An element attached to one of them — same type and key —
+   * displays and exports this name, even when the XML carries an
+   * older one. When the reference in the XML, or the object passed,
+   * has no type, the key alone is enough provided it designates only
+   * one of the objects passed; a reference without type then takes
+   * the type of that object.
    */
   references?: ReferencedObject[];
 }
@@ -171,7 +197,13 @@ export interface LoadOptions {
 /** One tool of the toolbox. */
 export interface Tool {
 
-  /** Key passed back to the drop delegate. */
+  /**
+   * Key passed back to the drop delegate (and to the action
+   * delegate). It may be the identifier `type/CLÉ` of the host object
+   * (recommended when two host objects share a key): the element is
+   * then attached to the key `CLÉ`, with that type unless the drop
+   * result gives one.
+   */
   cle: string;
 
   libelle: string;
@@ -240,7 +272,12 @@ export interface DropResult {
   /** Display name of the object. */
   nom: string;
 
-  /** Host space type slug (kept in the XML extension). */
+  /**
+   * Host space type slug (kept in the XML extension); without it, the
+   * type of the tool key when that key is an identifier `type/CLÉ`.
+   * Without either, objects of different types sharing the key are
+   * confused.
+   */
   type?: string;
 
   /** Kind of BPMN element to create. */
@@ -266,8 +303,8 @@ export interface AttachContext {
   /** BPMN type of the element (e.g. `bpmn:Participant`). */
   type: string;
 
-  /** Key currently attached, if any. */
-  cle?: ObjectKey;
+  /** Identifier (`type/CLÉ`) of the host object currently attached, if any. */
+  cle?: ObjectId;
 }
 
 /** An object proposed to the `search` delegate. */
@@ -324,16 +361,17 @@ export interface Delegates {
    * default result back. An empty text finds every object. Not called
    * when no process is loaded.
    *
-   * Returns the keys to keep, in the order wanted: `search` returns
-   * their `{ cle, libelle }` in that order. A key that names no placed
-   * object is ignored; a repeated key counts once, at its first place.
+   * Returns the identifiers to keep, in the order wanted: `search`
+   * returns their `{ cle, libelle }` in that order. An identifier that
+   * names no placed object is ignored; a repeated one counts once, at
+   * its first place.
    * A rejection is passed on as is; an answer that is not an array of
    * strings makes `search` reject with a `TypeError`.
    */
   search?: (
     texte: string,
     candidats: SearchCandidate[]
-  ) => Promise<ObjectKey[]> | ObjectKey[];
+  ) => Promise<ObjectId[]> | ObjectId[];
 }
 
 // ---------------------------------------------------------------------------
@@ -365,8 +403,8 @@ export interface ChangedEvent {
 /** One selected element, as the `selection` event lists it. */
 export interface SelectionElement {
 
-  /** Key of the attached host object, if the element carries one. */
-  cle?: ObjectKey;
+  /** Identifier (`type/CLÉ`) of the attached host object, if the element carries one. */
+  cle?: ObjectId;
 
   /** Id of the BPMN element (a selected label counts as its element). */
   elementId: string;
@@ -382,8 +420,8 @@ export interface SelectionElement {
  */
 export interface SelectionEvent {
 
-  /** Key of the host object the FIRST selected element is attached to. */
-  cle?: ObjectKey;
+  /** Identifier (`type/CLÉ`) of the host object the FIRST selected element is attached to. */
+  cle?: ObjectId;
 
   /** Id of the FIRST selected BPMN element; `undefined` when cleared. */
   elementId?: string;
@@ -419,11 +457,12 @@ export interface CopyEvent {
 export interface PasteReport {
 
   /**
-   * Keys of the elements and relations pasted, in pasting order, each
-   * once — as `search()` gives them: the key of the host object for an
-   * attached element, otherwise the id of the new BPMN element.
+   * Identifiers of the elements and relations pasted, in pasting
+   * order, each once — as `search()` gives them: `type/CLÉ` of the
+   * host object for an attached element, otherwise the id of the new
+   * BPMN element.
    */
-  placed: ObjectKey[];
+  placed: ObjectId[];
 
   /** How many notes (text annotations) and frames (groups) were pasted. */
   notes: number;

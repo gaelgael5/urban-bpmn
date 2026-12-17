@@ -26,7 +26,7 @@ import type {
   Delegates,
   FitOptions,
   LoadOptions,
-  ObjectKey,
+  ObjectId,
   ObjectMatch,
   PaletteChoice,
   PasteReport,
@@ -351,11 +351,12 @@ export class UrbanBpmnElement extends HTMLElement {
   }
 
   /**
-   * Selects the object of the given key on the diagram (see
-   * `UrbanBpmnEditor.select`). Resolves to false, changing nothing,
-   * when no view places it or no process is shown.
+   * Selects the object of the given identifier on the diagram —
+   * `type/CLÉ` for an attached element (see `UrbanBpmnEditor.select`).
+   * Resolves to false, changing nothing, when no view places it or no
+   * process is shown.
    */
-  async select(cle: ObjectKey): Promise<boolean> {
+  async select(cle: ObjectId): Promise<boolean> {
     if (typeof cle !== 'string') {
       throw new TypeError('select : la clé de l\'objet doit être une chaîne');
     }
