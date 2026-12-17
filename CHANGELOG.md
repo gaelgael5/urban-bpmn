@@ -3,7 +3,7 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
-## 0.5.0 — non publié
+## 0.5.0 — 17 décembre 2026
 
 **Rupture** par rapport à 0.4.1 : un objet de l'hôte est désigné par son
 type **et** sa clé. Deux objets de même clé et de types différents
