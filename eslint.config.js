@@ -27,7 +27,7 @@ export default [
     }
   },
   {
-    files: [ 'test/**', 'scripts/**', 'vite.config.js', 'vitest.config.js', 'eslint.config.js' ],
+    files: [ 'test/**', 'scripts/**', 'vite.config.js', 'vitest.*.js', 'vitest.config.js', 'eslint.config.js' ],
     languageOptions: {
       globals: {
         ...globals.node

@@ -406,8 +406,26 @@ environment with a pre-installed Chromium, point the tests at it:
 CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium npm test
 ```
 
-Continuous integration runs lint, typecheck, tests and build on every push
-(GitHub Actions, [.github/workflows/ci.yml](./.github/workflows/ci.yml)).
+**PlantUML check.** `npm test` checks the PlantUML export's structure
+only; a separate command passes every PlantUML text of the export tests to
+PlantUML itself, and fails on any syntax error. It needs Java and a jar of
+a pinned version (`plantuml-mit`, MIT licence) downloaded from Maven
+Central into `.cache/plantuml/`; its SHA-256 is checked after the download
+and again before each run, and a jar whose fingerprint differs is refused.
+Without the jar or Java, the command fails at once and says what to do.
+
+```bash
+npm run plantuml:fetch   # download the pinned jar (checked)
+npm run test:plantuml    # the PlantUML texts through PlantUML
+```
+
+The version and fingerprint live in
+[`scripts/plantuml.mjs`](./scripts/plantuml.mjs); upgrading PlantUML means
+changing both.
+
+Continuous integration runs lint, typecheck, tests, the PlantUML check and
+build on every push (GitHub Actions,
+[.github/workflows/ci.yml](./.github/workflows/ci.yml)).
 
 ## Roadmap
 

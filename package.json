@@ -30,6 +30,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "plantuml:fetch": "node scripts/plantuml.mjs",
+    "test:plantuml": "vitest run --config vitest.plantuml.config.js",
     "build": "vite build && tsc -p tsconfig.build.json",
     "build:python": "node scripts/build-python-package.mjs",
     "build:site": "vite build --config site/vite.config.js",
