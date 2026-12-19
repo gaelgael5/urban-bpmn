@@ -218,6 +218,11 @@ is attached through the property panel's "Rattacher…" button — the
 `attach` delegate opens the host's own picker — and a reference can be
 removed; attached elements carry a discreet indicator.
 
+**Tags in the XML.** The host may also store tags in the same
+`bpmn:extensionElements`, as `<urban:tags><urban:tag>finance</urban:tag></urban:tags>`.
+The editor does not show nor edit them: it reads them and writes them back
+unchanged on `save()`, like any other part of the file.
+
 ## Selection and clipboard
 
 Mouse and keyboard gestures (Ctrl is Cmd on macOS); the keyboard acts

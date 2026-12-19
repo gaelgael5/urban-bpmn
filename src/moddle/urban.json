@@ -8,7 +8,9 @@
   "types": [
     {
       "name": "Reference",
-      "superClass": [ "Element" ],
+      "superClass": [
+        "Element"
+      ],
       "properties": [
         {
           "name": "cle",
@@ -19,6 +21,19 @@
           "name": "type",
           "isAttr": true,
           "type": "String"
+        }
+      ]
+    },
+    {
+      "name": "Tags",
+      "superClass": [
+        "Element"
+      ],
+      "properties": [
+        {
+          "name": "tag",
+          "type": "String",
+          "isMany": true
         }
       ]
     }
