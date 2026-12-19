@@ -25,6 +25,25 @@ dependency, configures it and extends it.
 Standard **BPMN 2.0 XML**, diagram interchange (`bpmndi`) included, both as
 input and output. Files open in any BPMN tool.
 
+## Activity labels
+
+bpmn-js centres the label of an activity over the whole shape: from three
+lines on, it runs under the task-type icon (user, service, manual…), and
+a label too long runs past the border. urban-bpmn lays it out again; the
+first of these that fits inside the shape wins:
+
+1. where bpmn-js puts it, when it clears the icon;
+2. moved down, just enough to clear the icon;
+3. the lines beside the icon start after it, the others keep the whole
+   width;
+4. the same, one pixel smaller each time, down to 9 px;
+5. at 9 px, the label stops at the border with « … »; hovering the
+   activity shows the whole label (an SVG `<title>`, kept in SVG exports).
+
+This applies to tasks, collapsed sub-processes and call activities, in the
+editor, read-only, and in SVG and PNG exports. Only the drawing changes:
+neither the XML, nor the size of the shape, nor the text of the label.
+
 ## Contract
 
 The full contract lives in the published TypeScript types

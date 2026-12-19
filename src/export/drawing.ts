@@ -14,7 +14,7 @@ import DiOrderingModule from 'bpmn-js/lib/features/di-ordering';
 
 import urbanModdle from '../moddle/urban.json';
 
-import IconLabelModule from '../editor/IconLabelModule.ts';
+import ActivityLabelModule from '../editor/ActivityLabelModule.ts';
 
 import { applyReferenceNames } from '../references/reference.ts';
 
@@ -53,7 +53,7 @@ export interface Frame {
  */
 export async function importDetached(xml: string): Promise<any> {
   const viewer: any = new Viewer({
-    additionalModules: [ IconLabelModule ],
+    additionalModules: [ ActivityLabelModule ],
     moddleExtensions: { urban: urbanModdle }
   });
 

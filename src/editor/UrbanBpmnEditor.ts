@@ -23,7 +23,7 @@ import urbanModdle from '../moddle/urban.json';
 import AtelierPaletteModule from '../palette/AtelierPaletteModule.ts';
 
 import ShadowHoverFixModule from './ShadowHoverFixModule.ts';
-import IconLabelModule from './IconLabelModule.ts';
+import ActivityLabelModule from './ActivityLabelModule.ts';
 import { copiedCount, pasteAt, pasteReport, treeCount } from './clipboard.ts';
 
 import { PropertyPanel } from '../properties/PropertyPanel.ts';
@@ -189,11 +189,11 @@ export class UrbanBpmnEditor {
 
         // read-only: selection (click, Shift + click, lasso, select())
         // without any editing
-        ? [ SelectionModule, LassoToolModule, IconLabelModule ]
+        ? [ SelectionModule, LassoToolModule, ActivityLabelModule ]
         : [
           ...(this._palette === 'atelier' ? [ AtelierPaletteModule ] : []),
           ShadowHoverFixModule,
-          IconLabelModule
+          ActivityLabelModule
         ],
       moddleExtensions: { urban: urbanModdle }
     });

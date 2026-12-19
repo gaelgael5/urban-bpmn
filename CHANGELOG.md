@@ -3,6 +3,28 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
+## 0.5.1 — 19 décembre 2026
+
+- **Libellés des activités** (tâches, sous-processus repliés, activités
+  appelées). bpmn-js centre le libellé sur toute la forme : à partir de
+  trois lignes, il passe sous l'icône du type de tâche (utilisateur,
+  service, manuelle…), et un libellé trop long sort du cadre. Il est
+  maintenant placé ainsi, la première solution qui tient dans le cadre
+  l'emporte :
+  1. à la place que lui donne bpmn-js, quand elle évite l'icône ;
+  2. descendu juste assez pour passer sous l'icône ;
+  3. sinon, les lignes à côté de l'icône commencent après elle, les
+     autres gardent toute la largeur ;
+  4. sinon, la même chose en plus petit, pixel par pixel, jusqu'à 9 px ;
+  5. à 9 px, le libellé s'arrête au bord du cadre par « … » ; le survol
+     de l'activité montre le libellé entier (`<title>` SVG, présent aussi
+     dans l'export SVG).
+
+  Même rendu dans l'éditeur, en lecture seule et dans les exports SVG et
+  PNG. Seul le dessin change : ni le XML, ni la taille des formes, ni le
+  texte du libellé. Les marqueurs du bas (boucle, multi-instance, « + »)
+  ne sont pas évités, comme avant.
+
 ## 0.5.0 — 17 décembre 2026
 
 **Rupture** par rapport à 0.4.1 : un objet de l'hôte est désigné par son
