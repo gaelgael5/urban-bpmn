@@ -3,7 +3,7 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
-## 0.5.2 — 19 décembre 2026
+## 0.5.4 — 19 décembre 2026
 
 - **Libellés des activités** (tâches, sous-processus repliés, activités
   appelées). bpmn-js centre le libellé sur toute la forme : à partir de
@@ -24,6 +24,14 @@ Versionnage sémantique. Le paquet est publié sur PyPI
   PNG. Seul le dessin change : ni le XML, ni la taille des formes, ni le
   texte du libellé. Les marqueurs du bas (boucle, multi-instance, « + »)
   ne sont pas évités, comme avant.
+
+## 0.5.3 — 19 décembre 2026
+
+- **Collaboration** : quand rien n'est sélectionné, le panneau de propriétés
+  affiche sous « Diagramme » la référence du processus de chaque participant
+  (« Processus « nom » : CLÉ (type) »), en lecture seule. Le processus n'est
+  pas une forme du dessin : un processus rattaché par l'hôte paraissait non
+  rattaché.
 
 ## 0.5.1 — 19 décembre 2026
 

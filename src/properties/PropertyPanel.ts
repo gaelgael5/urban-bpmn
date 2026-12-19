@@ -190,6 +190,53 @@ export class PropertyPanel {
     if (root && root.businessObject) {
       this._root.appendChild(this._title('Diagramme'));
       this._renderReference(null, root.businessObject);
+      this._renderProcessReferences(root.businessObject);
+    }
+  }
+
+  /**
+   * In a collaboration diagram, the processes of the participants are not
+   * shapes: their reference (the host object a process details) was shown
+   * nowhere, and a process attached by the host looked unattached. It is
+   * shown here, read only: the host attaches a process its own way.
+   */
+  private _renderProcessReferences(rootBo: any): void {
+    if (rootBo.$type !== 'bpmn:Collaboration') {
+      return;
+    }
+
+    const seen = new Set<any>();
+
+    for (const participant of rootBo.participants || []) {
+      const processBo = participant.processRef;
+
+      if (!processBo || seen.has(processBo)) {
+        continue;
+      }
+
+      seen.add(processBo);
+
+      const ref = referenceOf(processBo);
+
+      if (!ref) {
+        continue;
+      }
+
+      const block = document.createElement('div');
+      block.className = 'ub-prop-processus-bloc';
+      block.style.cssText = 'margin-top: 10px; border-top: 1px solid #eee; padding-top: 8px';
+
+      const caption = document.createElement('span');
+      caption.style.cssText = 'display: block; margin-bottom: 3px; color: #666';
+      caption.textContent = 'Processus' + (processBo.name ? ` « ${ processBo.name } »` : '');
+      block.appendChild(caption);
+
+      const value = document.createElement('div');
+      value.className = 'ub-prop-processus-reference';
+      value.textContent = ref.cle + (ref.type ? ` (${ ref.type })` : '');
+      block.appendChild(value);
+
+      this._root.appendChild(block);
     }
   }
 
