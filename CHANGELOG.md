@@ -3,6 +3,14 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
+## 0.5.2 — 19 décembre 2026
+
+- **Collaboration** : quand rien n'est sélectionné, le panneau de propriétés
+  affiche sous « Diagramme » la référence du processus de chaque participant
+  (« Processus « nom » : CLÉ (type) »), en lecture seule. Le processus n'est
+  pas une forme du dessin : un processus rattaché par l'hôte paraissait non
+  rattaché.
+
 ## 0.5.1 — 19 décembre 2026
 
 - Les **tags** de l'hôte rangés dans `bpmn:extensionElements` sous la forme
