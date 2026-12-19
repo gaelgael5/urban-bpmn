@@ -14,6 +14,8 @@ import DiOrderingModule from 'bpmn-js/lib/features/di-ordering';
 
 import urbanModdle from '../moddle/urban.json';
 
+import IconLabelModule from '../editor/IconLabelModule.ts';
+
 import { applyReferenceNames } from '../references/reference.ts';
 
 import { completeLayout, type LayoutReport } from '../layout/autoLayout.ts';
@@ -45,9 +47,15 @@ export interface Frame {
   height: number;
 }
 
-/** Imports a BPMN XML in a viewer that is never attached to the page. */
+/**
+ * Imports a BPMN XML in a viewer that is never attached to the page,
+ * drawn as the editor draws it.
+ */
 export async function importDetached(xml: string): Promise<any> {
-  const viewer: any = new Viewer({ moddleExtensions: { urban: urbanModdle } });
+  const viewer: any = new Viewer({
+    additionalModules: [ IconLabelModule ],
+    moddleExtensions: { urban: urbanModdle }
+  });
 
   try {
     await viewer.importXML((await completeLayout(xml)).xml);
