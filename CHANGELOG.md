@@ -3,6 +3,14 @@
 Versionnage sémantique. Le paquet est publié sur PyPI
 (`pip install urban-bpmn==x.y.z`) à chaque étiquette `vx.y.z`.
 
+## 0.5.1 — 19 décembre 2026
+
+- Les **tags** de l'hôte rangés dans `bpmn:extensionElements` sous la forme
+  `<urban:tags><urban:tag>…</urban:tag></urban:tags>` sont reconnus : ils
+  ne sont plus signalés comme contenu illisible à l'ouverture, ni perdus au
+  `save()` suivant. Le composant ne les affiche pas et ne les modifie pas.
+  Un conteneur vide est gardé tel quel.
+
 ## 0.5.0 — 17 décembre 2026
 
 **Rupture** par rapport à 0.4.1 : un objet de l'hôte est désigné par son
