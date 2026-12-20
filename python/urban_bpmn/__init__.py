@@ -13,7 +13,7 @@ The page then loads ``<path>/urban-bpmn.js`` (ES module) and uses the
 
 from pathlib import Path
 
-__version__ = "0.5.0"
+__version__ = "0.5.4"
 
 STATIC_DIR = Path(__file__).parent / "static"
 
